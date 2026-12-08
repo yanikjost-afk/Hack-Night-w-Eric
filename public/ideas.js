@@ -1,3 +1,5 @@
+import { positiveInterests, repeatsPastGift } from './gift-fit.js'
+
 export const styles = {
   practical: 'Practical',
   experience: 'Experiences',
@@ -18,9 +20,13 @@ const categories = [
     ],
   },
   {
-    match: /\b(hik\w*|camp\w*|outdoors|mountains?|trekk?\w*|trail\w*|walks?)\b/i,
+    match: /\b(hik\w*|camp\w*|outdoors|mountains?|trekk?\w*|trail\w*|walks?|wandern|wander\w*|berg\w*|randonn\w*)\b/i,
     label: 'Outdoors',
     ideas: [
+      ['A wood-only firecraft workshop', 55, 'experience', 'Give a voucher toward an instructor-led outdoor skills class with a wood-only fire-lighting session at an approved site.', 'It gives an avid hiker a hands-on outdoor skill to learn beyond their usual trails.', 9],
+      ['A contour-map navigation challenge', 16, 'experience', 'Mark three checkpoints on a paper topo map and plan a short route to work out together without following a phone.', 'It turns their next hike into a map-reading puzzle.', 9],
+      ['A custom trail elevation print', 20, 'personal', 'Use the elevation profile of a trail they’ve finished and add the date and summit name.', 'It commemorates a hike they actually did.', 8],
+      ['A mountain hut breakfast voucher', 28, 'experience', 'Pick a hut on a trail they want to try and make a voucher for breakfast there on a day you can hike together.', 'It gives their next hike a destination and a shared memory.', 8],
       ['An insulated trail mug', 26, 'practical', 'Look for a compact leakproof mug that fits in a daypack.', 'It keeps a drink warm on their next outdoor adventure.'],
       ['A sunrise hike and breakfast', 15, 'experience', 'Choose a familiar route and pack a thermos and breakfast.', 'It gives them a day outside with someone they love.'],
       ['A pocket trail snack kit', 12, 'handmade', 'Pack a few favorite snacks in a reusable pouch.', 'It is a small upgrade to their time on the trail.'],
@@ -28,9 +34,21 @@ const categories = [
     ],
   },
   {
+    match: /\b(motorsports?|formel\s*1|formula\s*(?:1|one)|f1|grand prix|rally(?:ing|e| racing)?|kart(?:ing| racing)?|renn(?:sport|wagen|autos?)|sim racing|track days?|(?:car|auto|motor|circuit|gt|endurance)[ -]racing|racing[ -]cars?)\b/i,
+    label: 'Motorsport',
+    ideas: [
+      ['A timed sim-racing session', 40, 'experience', 'Book or budget for time on a racing simulator with their favorite circuit and make a leaderboard for the two of you.', 'They can try to beat their lap time on a circuit they know from real racing.', 9],
+      ['A karting qualifying challenge', 55, 'experience', 'Give them a voucher toward two timed heats on a local kart track: qualifying first, then a rematch.', 'It turns their interest in racing into a race they get to drive.', 9],
+      ['A race-day telemetry notebook', 12, 'handmade', 'Make a notebook for tracking lap times, tire choices, and pit-stop predictions during their favorite race series.', 'It gives them a way to follow the strategy behind a race they already watch.', 8],
+      ['A pit-lane photography outing', 25, 'experience', 'Look for an accessible spectator session at a local circuit and make a photo challenge around cars, numbers, and pit crews.', 'It lets them spend a day close to the cars and share their favorite shots.', 8],
+      ['A scale model of their favorite race car', 35, 'personal', 'Find out which driver, era, and livery they follow before choosing a small die-cast model.', 'A car they recognize from a specific season makes the model more personal.', 8],
+    ],
+  },
+  {
     match: /\b(cook\w*|baking|bakes?|kitchen|foodie|recipes?|bread|sourdough|pasta|chocolate|food)\b/i,
     label: 'Food & cooking',
     ideas: [
+      ['A koji or fermentation workshop', 49, 'experience', 'Look for a beginner session centered on miso, koji, or another ingredient they would cook with.', 'It gives a curious home cook a new technique to try.', 9],
       ['A finishing-salt sampler', 21, 'treat', 'Pick three small jars with distinct flavors, such as smoked, citrus, and flaky sea salt.', 'It gives them new ways to experiment in the kitchen.'],
       ['A family recipe booklet', 10, 'handmade', 'Write out a few family favorites and add who each recipe came from.', 'It connects their interest in food to family memories.'],
       ['A market-to-table lunch', 30, 'experience', 'Shop at a local market together and use the finds to make lunch.', 'They get to enjoy the cooking as much as the meal.'],
@@ -38,9 +56,10 @@ const categories = [
     ],
   },
   {
-    match: /\b(book\w*|read\w*|novels?|poetry|literature|fiction|fantasy|mystery|thrillers?)\b/i,
+    match: /\b(books?|bookshops?|bookbinding|reads?|reading|readers?|novels?|poetry|literature|fiction|fantasy|mystery|thrillers?)\b/i,
     label: 'Reading',
     ideas: [
+      ['A hand-bound reading journal workshop', 42, 'experience', 'Look for a beginner bookbinding class where they can make a pocket journal for their favorite reads.', 'It gives an avid reader a hands-on way to make a book of their own.', 9],
       ['A bookseller’s surprise pick', 24, 'personal', 'Ask an independent bookseller to choose a title based on two books they loved.', 'It makes their next read feel chosen just for them.'],
       ['A rechargeable reading light', 17, 'practical', 'Choose a warm clip-on light with a dimmer.', 'They can keep reading comfortably after the room goes dark.'],
       ['A bookshop and café date', 22, 'experience', 'Let them browse for a paperback, then spend an hour reading together over coffee.', 'It gives them time to enjoy a favorite pastime.'],
@@ -52,6 +71,7 @@ const categories = [
     label: 'Gardening',
     ideas: [
       ['A windowsill herb kit', 20, 'practical', 'Put together two pots, soil, and seeds for their favorite herbs.', 'It gives them something to grow even in winter.'],
+      ['A seed-saving workshop', 28, 'experience', 'Look for a local seed library or garden society session on collecting and storing seeds from favorite plants.', 'It helps a gardener grow another season from plants they already love.', 9],
       ['A botanical garden outing', 24, 'experience', 'Pick a date and look for a winter greenhouse or seasonal exhibition.', 'It builds a shared afternoon around their love of plants.'],
       ['A propagated plant cutting', 6, 'handmade', 'Root a cutting in a small pot and include a handwritten care card.', 'It gives them a new plant with a story attached.'],
       ['A seed collection for spring', 14, 'treat', 'Choose a few local varieties suited to their growing space.', 'It gives them something to look forward to planting.'],
@@ -61,6 +81,7 @@ const categories = [
     match: /\b(paint\w*|draw\w*|art|ceramics?|potter\w*|knit\w*|crochet\w*|sew\w*|craft\w*|embroid\w*)\b/i,
     label: 'Making things',
     ideas: [
+      ['A ceramic glaze test-tile session', 45, 'experience', 'Ask a local ceramic studio about a session for making and firing small glaze samples.', 'It lets a pottery fan experiment without risking a favorite piece.', 9, /ceramics?|potter\w*|glaz\w*/i],
       ['A studio workshop', 48, 'experience', 'Book a beginner-friendly session in a craft related to their interests.', 'They get time, materials, and a little help trying a new technique.'],
       ['A small artist’s supply upgrade', 25, 'practical', 'Choose one quality tool or material from the medium they already use.', 'It fits into a hobby they already make time for.'],
       ['A local makers’ market afternoon', 16, 'experience', 'Plan time to browse together and pick out a small handmade piece.', 'They can discover new makers and talk about their craft.'],
@@ -86,7 +107,7 @@ const categories = [
     ],
   },
   {
-    match: /\b(run\w*|cycl\w*|bik\w*|gym|fitness|yoga|sport\w*|swim\w*|ski\w*|train\w*)\b/i,
+    match: /\b(run|running|runners?|cycling|biking|bikes?|gym|fitness|yoga|sports?|swim\w*|ski(?:s|ing|ers?)?|workouts?)\b/i,
     label: 'Sport & movement',
     ideas: [
       ['A recovery ball and mobility card', 16, 'practical', 'Pick a small massage ball and make a card with their favorite stretches.', 'It fits into the routine they already have after being active.'],
@@ -130,30 +151,28 @@ const ignoredWords = new Set(['a', 'an', 'and', 'for', 'the', 'of', 'in', 'from'
 const words = (text) => text.toLowerCase().match(/[\p{L}\p{N}]+/gu)?.filter(word => !ignoredWords.has(word)) ?? []
 const slug = (text) => words(text).join('-')
 
-function overlapsPastGift(title, past) {
-  const titleWords = words(title)
-  return past.some(gift => {
-    const giftWords = words(gift)
-    return giftWords.length > 0 && giftWords.every(word => titleWords.includes(word))
-  })
+export function interestCategory(text) {
+  return categories.find(category => category.match.test(text))?.label
 }
 
 export function recommend(member, preferences) {
-  const categoriesForMember = categories.filter(category => category.match.test(member.description))
-  const past = member.past.split(/[,;\n]/).map(gift => gift.trim()).filter(Boolean)
+  const interests = positiveInterests(member.description)
+  const categoriesForMember = categories.filter(category => category.match.test(interests))
   const preferenceWords = words(preferences.note).filter(word => word.length > 3)
-  const options = categoriesForMember.flatMap(category => category.ideas.map(idea => ({ idea, category: category.label })))
+  const options = categoriesForMember.flatMap(category => category.ideas
+    .filter(([, , , , , , requires]) => !requires || requires.test(interests))
+    .map(idea => ({ idea, category: category.label })))
   options.push(...universal.map(idea => ({ idea, category: 'Thoughtful gifts' })))
   return options
-    .map(({ idea: [title, price, style, description, reason], category }, order) => {
+    .map(({ category, idea: [title, price, style, description, reason, fit = category === 'Thoughtful gifts' ? 3 : 7] }, order) => {
       const searchable = words(`${title} ${description} ${styles[style]}`)
       const preferenceScore = Math.min(3, preferenceWords.filter(word => searchable.includes(word)).length)
       return {
-        id: slug(title), title, price, style, description, reason, category, order,
+        id: slug(title), title, price, style, description, reason, category, order, fit, interest: fit >= 7 ? category : '',
         score: (category === 'Thoughtful gifts' ? 0 : 8) + (preferences.styles.includes(style) ? 4 : 0) + preferenceScore,
       }
     })
-    .filter(idea => idea.price <= member.budget && !overlapsPastGift(idea.title, past))
-    .sort((a, b) => b.score - a.score || a.order - b.order)
+    .filter(idea => idea.price <= member.budget && !repeatsPastGift(idea.title, member.past))
+    .sort((a, b) => b.fit - a.fit || b.score - a.score || a.order - b.order)
     .map(({ score, order, ...idea }) => idea)
 }

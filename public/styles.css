@@ -308,3 +308,9 @@ legend { font-weight: 600; margin-bottom: 8px; }
 .dictation-status { color: var(--muted); font-size: 13px; margin: 0 0 8px; }
 .dictation-status:empty { display: none; }
 #member-description { display: block; margin-bottom: 9px; }
+
+.idea-badges { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.fit-tag { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border: 1px solid #c4d5ca; border-radius: 16px; background: #e9f0e9; color: #244c3d; font-size: 12px; white-space: nowrap; }
+.swipe-card-caption { display: flex; justify-content: center; align-items: center; gap: 8px 12px; flex-wrap: wrap; padding: 13px 10px; }
+.swipe-card-caption .swipe-copy { padding: 0; }
+.saved-fit-reason { margin-top: 8px; color: var(--muted); }

@@ -1,4 +1,7 @@
+import { positiveInterests } from './gift-fit.js'
+
 const photos = [
+  { file: 'motorsport', alt: 'A sports car', match: /motorsport|racing|race.?car|raceday|race.?day|karting|pit.?lane|grand prix|formula 1|\bf1\b/i },
   { file: 'swim', alt: 'A swimming pool', match: /weiher|schwimm|swim|cold plunge|bathing/i },
   { file: 'coffee', alt: 'A café counter', match: /coffee|espresso|café|kaffee|barista/i },
   { file: 'food', alt: 'A kitchen counter set up for cooking', match: /bratwurst|food|cooking|cook|baking|chocolate|tasting|recipe|brunch/i },
@@ -32,6 +35,7 @@ const stGallen = [
     style: 'experience',
     description: 'Pick two St. Gallen butcher shops or grills. Split a bratwurst and Bürli at each and make a scorecard for snap, juiciness, and bread.',
     reason: 'A local food lover gets an afternoon out and the deciding vote.',
+    topic: 'Food & cooking',
     interest: /cook|food|grill|bbq|bratwurst|olma|restaurants?|tasting|pasta/i,
   },
   {
@@ -42,7 +46,8 @@ const stGallen = [
     style: 'experience',
     description: 'Wrap a homemade voucher for a summer swim lesson. Ask a local instructor about an outdoor session at the ponds when they’re open for swimming.',
     reason: 'It gives a swimmer or outdoor enthusiast a skill to practice at a place they know.',
-    interest: /swim|lake|weiher|schwimm|outdoor|fitness|sports?\b/i,
+    topic: 'Sport & movement',
+    interest: /swim|weiher|schwimm/i,
   },
   {
     id: 'stgallen-race-day',
@@ -52,7 +57,8 @@ const stGallen = [
     style: 'experience',
     description: 'Give them a voucher for the next OLMA. Pick a race to watch, make friendly predictions, and get a fair snack afterward.',
     reason: 'It makes a day at the fair into a shared outing with a little friendly competition.',
-    interest: /olma|fair|game|animal|pig|family outing/i,
+    topic: 'Local fairs',
+    interest: /olma|\bfairs?\b|piglet|farm animals?/i,
   },
   {
     id: 'stgallen-abbey',
@@ -62,7 +68,8 @@ const stGallen = [
     style: 'experience',
     description: 'Treat them to a Stiftsbibliothek visit and a café stop. Write your gift note as if it were a manuscript from the collection.',
     reason: 'A reader or history fan gets an afternoon with the city’s oldest books.',
-    interest: /read|books?|novels?|history|culture|art\b|museums?/i,
+    topic: 'Reading',
+    interest: /read|books?|novels?|history|museums?/i,
   },
   {
     id: 'stgallen-hill-walk',
@@ -72,7 +79,8 @@ const stGallen = [
     style: 'experience',
     description: 'Walk up from the old town, bring a thermos, and give them five funny photo prompts to complete along the ponds.',
     reason: 'It pairs time outside with a small creative challenge you can do together.',
-    interest: /hike|trail|photo|walk|outdoor|mountains?|garden/i,
+    topic: 'Outdoors',
+    interest: /hik\w*|trail|photo walk|outdoor|mountains?|wandern/i,
   },
   {
     id: 'stgallen-robot',
@@ -82,18 +90,13 @@ const stGallen = [
     style: 'practical',
     description: 'Buy a small solar rover kit, tuck a picture of it into a homemade OLMA-style voucher, and set aside an afternoon to assemble it together.',
     reason: 'A tinkerer gets a hands-on project and someone to help with the fiddly bits.',
-    interest: /solar|tech|robot|tinker|mak(?:e|ing)|lego|engineer|build/i,
+    topic: 'Making things',
+    interest: /solar|robot|tinker|engineer|model kit/i,
   },
 ]
 
-export function stGallenIdeas(member, preferences) {
-  const history = member.past.toLowerCase()
-  return stGallen.filter(idea => idea.price <= member.budget && !history.includes(idea.title.toLowerCase()))
-    .map(({ interest, ...idea }) => ({
-      ...idea,
-      category: 'St. Gallen',
-      score: Number(interest.test(member.description)) * 2 + Number(preferences.styles.includes(idea.style)),
-    }))
-    .sort((a, b) => b.score - a.score)
+export function stGallenIdeas(member) {
+  const profile = positiveInterests(member.description)
+  return stGallen.filter(idea => idea.price <= member.budget && idea.interest.test(profile))
+    .map(({ interest, topic, ...idea }) => ({ ...idea, category: 'St. Gallen', fit: 8, interest: topic }))
 }
-

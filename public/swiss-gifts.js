@@ -1,3 +1,5 @@
+import { positiveInterests } from './gift-fit.js'
+
 // Product images, prices, and customer ratings from Galaxus Switzerland (8 Dec 2026).
 const products = [
   {
@@ -12,6 +14,7 @@ const products = [
     reviewCount: 33,
     url: "https://www.galaxus.ch/de/s2/product/hario-v60-dripper-pot-060-l-kaffeebereiter-35003570",
     image: "assets/gift-photos/ch-product-35003570.webp",
+    topic: 'Coffee',
     interest: /coffee|kaffee|café|espresso|barista|brew/i,
   },
   {
@@ -26,7 +29,8 @@ const products = [
     reviewCount: 232,
     url: "https://www.galaxus.ch/de/s5/product/lego-japanischer-roter-ahorn-bonsai-baum-474-teile-18-jahre-lego-botanicals-lego-icons-lego-53706679",
     image: "assets/gift-photos/ch-product-53706679.webp",
-    interest: /lego|bonsai|craft|bastel|pottery|garden|pflanz|making|building|builds|art/i,
+    topic: 'Making things',
+    interest: /lego|bonsai|craft|bastel|pottery|garden|pflanz|building|builds|\bart\b/i,
   },
   {
     id: "ch-product-398179",
@@ -40,6 +44,7 @@ const products = [
     reviewCount: 303,
     url: "https://www.galaxus.ch/de/s4/product/felco-2-bypass-gartenschere-fuer-grosse-haende-fuer-rechtshaender-gartenschere-398179",
     image: "assets/gift-photos/ch-product-398179.webp",
+    topic: 'Gardening',
     interest: /garden|gart|plante|jardin|planting|prun|flower/i,
   },
   {
@@ -54,6 +59,7 @@ const products = [
     reviewCount: 56,
     url: "https://www.galaxus.ch/de/s4/product/gardena-gartenschere-premiumcut-flex-gartenschere-49449993",
     image: "assets/gift-photos/ch-product-49449993.webp",
+    topic: 'Gardening',
     interest: /garden|gart|plante|jardin|planting|prun|flower/i,
   },
   {
@@ -68,6 +74,7 @@ const products = [
     reviewCount: 455,
     url: "https://www.galaxus.ch/de/s3/product/petzl-actik-core-625-lm-stirnlampe-60904966",
     image: "assets/gift-photos/ch-product-60904966.webp",
+    topic: 'Outdoors',
     interest: /hik|berg|wand|camp|outdoor|randon|mountain|run|trail/i,
   },
   {
@@ -82,6 +89,7 @@ const products = [
     reviewCount: 312,
     url: "https://www.galaxus.ch/de/s3/product/petzl-tikkina-300-lm-stirnlampe-60951646",
     image: "assets/gift-photos/ch-product-60951646.webp",
+    topic: 'Outdoors',
     interest: /hik|berg|wand|camp|outdoor|randon|mountain|run|trail/i,
   },
   {
@@ -96,6 +104,7 @@ const products = [
     reviewCount: 31,
     url: "https://www.galaxus.ch/de/s5/product/ravensburger-kirschbluete-in-japan-1000-teile-puzzle-43290826",
     image: "assets/gift-photos/ch-product-43290826.webp",
+    topic: 'Games',
     interest: /puzzle|game|spiel|jeu|casual gaming|japan/i,
   },
   {
@@ -110,6 +119,7 @@ const products = [
     reviewCount: 89,
     url: "https://www.galaxus.ch/de/s5/product/ravensburger-3d-sonnensystem-540-teile-puzzle-9418777",
     image: "assets/gift-photos/ch-product-9418777.webp",
+    topic: 'Games',
     interest: /puzzle|space|astrono|science|weltraum|stern|spiel|game/i,
   },
   {
@@ -124,6 +134,7 @@ const products = [
     reviewCount: 873,
     url: "https://www.galaxus.ch/de/s1/product/digitec-powerbank-15000-mah-30-w-5550-wh-powerbank-44687276",
     image: "assets/gift-photos/ch-product-44687276.webp",
+    topic: 'Travel',
     interest: /travel|reise|tech|gadget|voyag|backpack|commut|power.?bank/i,
   },
   {
@@ -138,7 +149,8 @@ const products = [
     reviewCount: 54,
     url: "https://www.galaxus.ch/de/s1/product/anker-soundcore-select-4-go-20-h-bluetooth-lautsprecher-52756441",
     image: "assets/gift-photos/ch-product-52756441.webp",
-    interest: /music|musik|musique|song|podcast|speaker|gym|festival/i,
+    topic: 'Music',
+    interest: /music|musik|musique|song|podcast|speaker|festival/i,
   },
   {
     id: "ch-product-46792082",
@@ -152,14 +164,15 @@ const products = [
     reviewCount: 310,
     url: "https://www.galaxus.ch/de/s1/product/ue-wonderboom-4-14-h-bluetooth-lautsprecher-46792082",
     image: "assets/gift-photos/ch-product-46792082.webp",
-    interest: /music|musik|musique|song|podcast|speaker|gym|festival/i,
+    topic: 'Music',
+    interest: /music|musik|musique|song|podcast|speaker|festival/i,
   },
 ]
 
 export function swissGiftIdeas(member, preferences) {
   if (preferences.currency !== 'CHF') return []
-  const history = member.past.toLowerCase()
+  const profile = positiveInterests(member.description)
   return products
-    .filter(product => product.price <= member.budget && !history.includes(product.title.toLowerCase()))
-    .map(({ interest, ...product }) => ({ ...product, matched: interest.test(member.description) }))
+    .filter(product => product.price <= member.budget && product.interest.test(profile))
+    .map(({ interest, topic, ...product }) => ({ ...product, fit: 8, interest: topic, reason: `It matches their stated interest in ${topic.toLowerCase()}.` }))
 }

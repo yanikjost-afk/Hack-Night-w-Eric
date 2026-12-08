@@ -1,6 +1,7 @@
+import { fitScore, matchesProfile, rankGiftIdeas } from './gift-fit.js'
 import { addDescriptionDictation } from './dictation.js'
 import { swissGiftIdeas } from './swiss-gifts.js'
-import { recommend, styles } from './ideas.js'
+import { interestCategory, recommend, styles } from './ideas.js'
 import { photoFor, stGallenIdeas, swipeTitle } from './swipe-ideas.js'
 
 const icons = {
@@ -151,13 +152,21 @@ function familyView() {
 
 function suggestions(member, inSwipeDeck = false) {
   const excluded = new Set([...member.saved.map(idea => idea.id), ...member.skipped])
-  const muse = member.muse.filter(idea => idea.price <= member.budget)
-  const local = inSwipeDeck ? stGallenIdeas(member, state.preferences) : []
+  const profile = member.description
+  const muse = member.muse
+    .filter(idea => !profile.trim() || (idea.evidence && matchesProfile(profile, idea.evidence)))
+    .map(idea => ({ ...idea, fit: fitScore(idea.fit, 4), interest: interestCategory(idea.evidence ?? '') ?? idea.evidence }))
+  const catalog = recommend(member, state.preferences)
+  const local = inSwipeDeck ? stGallenIdeas(member) : []
   const products = inSwipeDeck ? swissGiftIdeas(member, state.preferences) : []
-  const matched = products.filter(product => product.matched)
-  const otherProducts = products.filter(product => !product.matched)
-  return [...muse, ...matched, ...local, ...otherProducts, ...recommend(member, state.preferences)]
+  return rankGiftIdeas([...muse, ...catalog, ...local, ...products], member, state.preferences)
     .filter(idea => !excluded.has(idea.id))
+}
+
+function suitabilityTag(idea) {
+  if (!Number.isFinite(idea.fit)) return '<span class="fit-tag">Fit not scored</span>'
+  const fit = fitScore(idea.fit)
+  return `<span class="fit-tag" title="Estimated match to the recipient’s interests">Fit <strong>${fit}/10</strong></span>`
 }
 
 function museButton(member, compact = false) {
@@ -172,7 +181,8 @@ function museButton(member, compact = false) {
 const ideaSlug = (title) => title.toLowerCase().match(/[\p{L}\p{N}]+/gu)?.join('-') ?? 'idea'
 
 async function askMuse(member) {
-  const id = member.id
+  const { id, name, relation, description, past, budget } = member
+  const currency = state.preferences.currency
   if (museLoading.has(id)) return
   const startedInDeck = swipeDialog.open
   let foundIdeas = false
@@ -185,7 +195,6 @@ async function askMuse(member) {
   }
   try {
     const avoid = [...member.muse, ...member.saved].map(idea => idea.title)
-    const { name, relation, description, past, budget } = member
     const response = await fetch('/api/muse-ideas', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -195,12 +204,16 @@ async function askMuse(member) {
     if (!response.ok) throw new Error(result.error || 'AI could not suggest ideas right now.')
     member = state.members.find(person => person.id === id)
     if (!member) return
-    const known = new Set([...member.muse.map(idea => idea.id), ...member.saved.map(idea => idea.id)])
+    if (member.description !== description || member.past !== past || member.budget !== budget || state.preferences.currency !== currency) {
+      throw new Error('The profile or budget changed. Ask AI again for updated ideas.')
+    }
+    const known = new Set([...member.muse, ...member.saved].map(idea => ideaSlug(idea.title)))
     const fresh = result.ideas
       .map(idea => ({ ...idea, id: `muse-${ideaSlug(idea.title)}`, category: 'AI pick' }))
       .filter(idea => {
-        if (known.has(idea.id)) return false
-        known.add(idea.id)
+        const key = ideaSlug(idea.title)
+        if (known.has(key)) return false
+        known.add(key)
         return true
       })
     if (!fresh.length) throw new Error('AI didn’t find anything new. Try updating their profile.')
@@ -278,7 +291,10 @@ function renderSwipeDeck() {
           <span class="swipe-stamp stamp-skip" aria-hidden="true">SKIP</span>
           <span class="swipe-stamp stamp-save" aria-hidden="true">SAVE</span>
         </div>
-        <h3 class="swipe-copy" title="${escape(idea.title)}">${escape(swipeTitle(idea))}</h3>
+        <div class="swipe-card-caption">
+          <h3 class="swipe-copy" title="${escape(idea.title)}">${escape(swipeTitle(idea))}</h3>
+          ${suitabilityTag(idea)}
+        </div>
       </article>
     </div>
     <div class="swipe-actions">
@@ -300,7 +316,7 @@ function memberView(member) {
       </div>
       ${idea ? `
       <div class="idea-card" id="idea-card" aria-label="Current gift idea">
-        <div class="idea-top"><span class="idea-category">${escape(idea.category)} <span class="dot">·</span> ${styles[idea.style]}</span>${priceTag(idea)}</div>
+        <div class="idea-top"><span class="idea-category">${escape(idea.category)} <span class="dot">·</span> ${styles[idea.style]}</span><div class="idea-badges">${suitabilityTag(idea)}${priceTag(idea)}</div></div>
         <h3>${escape(idea.title)}</h3>
         <p>${escape(idea.description)}</p>
         ${idea.reason ? `<div class="reason"><p>${escape(idea.reason)}</p></div>` : ''}
@@ -337,8 +353,9 @@ function shortlistView() {
         ${over > 0 ? `<div class="budget-alert">${icon('alert')}<p>Over budget by <strong>${money(over)}</strong></p><button class="text-button" type="button" data-action="edit-person" data-id="${person.id}">Change budget</button></div>` : ''}
         <div class="shortlist-grid">${person.saved.map(idea => `
           <article class="panel saved-card">
-            <div class="idea-top">${priceTag(idea)}<button class="icon-button" data-action="unsave" data-id="${person.id}" data-idea="${escape(idea.id)}" aria-label="Remove ${escape(idea.title)} from shortlist">${icon('trash')}</button></div>
+            <div class="idea-top"><div class="idea-badges">${suitabilityTag(idea)}${priceTag(idea)}</div><button class="icon-button" data-action="unsave" data-id="${person.id}" data-idea="${escape(idea.id)}" aria-label="Remove ${escape(idea.title)} from shortlist">${icon('trash')}</button></div>
             <h3>${escape(idea.title)}</h3><p>${escape(idea.description)}</p>
+            ${idea.reason ? `<p class="saved-fit-reason">${escape(idea.reason)}</p>` : ''}
             ${idea.url ? `<p class="product-rating">★ ${idea.rating.toFixed(1)}/5 · ${idea.reviewCount} Galaxus reviews</p><a class="text-button search-link" href="${escape(idea.url)}" target="_blank" rel="noopener noreferrer">View at Galaxus ${icon('arrow')}</a>` : idea.price ? `<a class="text-button search-link" href="https://www.google.com/search?q=${encodeURIComponent(idea.title.replace(/^an?\s+/i, ''))}" target="_blank" rel="noopener noreferrer">${icon('search')} Search for this gift ${icon('arrow')}</a>` : ''}
           </article>`).join('')}</div>
       </section>`
