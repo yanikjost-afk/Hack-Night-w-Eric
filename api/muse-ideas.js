@@ -47,6 +47,9 @@ function buildPrompt(member, preferences) {
   if (member.avoid.length) lines.push(`Already suggested, do not repeat: ${member.avoid.join('; ')}`)
   return `Suggest ${MAX_IDEAS} distinct, specific Christmas gift ideas for this person.\n\n${lines.join('\n')}\n\n`
     + 'Each idea must fit within the budget, connect clearly to something in their profile, and be concrete enough to shop for or plan. '
+    + 'Prefer St. Gallen, Switzerland, when it fits the person: for example a summertime Drei Weieren swim lesson voucher, '
+    + 'an OLMA bratwurst and Bürli tasting, or an afternoon at the Abbey Library. Treat classes, tickets, and events as ideas '
+    + 'to check or arrange. Do not invent merchants, current prices, or availability. '
     + 'Mix styles where it makes sense. Avoid generic gift cards unless tied to a specific interest.'
 }
 

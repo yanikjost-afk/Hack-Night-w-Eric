@@ -1,4 +1,5 @@
 import { recommend, styles } from './ideas.js'
+import { photoFor, stGallenIdeas } from './swipe-ideas.js'
 
 const icons = {
   gift: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v8h14v-8M12 8v12m0-12c-8 0-6-7-2-5 1 1 2 3 2 5Zm0 0c8 0 6-7 2-5-1 1-2 3-2 5Z"/>',
@@ -22,6 +23,7 @@ const icons = {
   search: '<circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/>',
   arrow: '<path d="M7 17 17 7M7 7h10v10"/>',
   refresh: '<path d="M20 10a8 8 0 1 0-2 8m2-13v5h-5"/>',
+  cards: '<rect x="7" y="4" width="13" height="17" rx="2"/><path d="m4 17-2-10a2 2 0 0 1 1-2l2-1"/>',
 }
 const categoryIcons = { Coffee: 'coffee', Outdoors: 'mountain', Reading: 'book', Gardening: 'leaf', 'Muse pick': 'sparkle' }
 const icon = (name) => `<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${icons[name]}</svg>`
@@ -59,6 +61,9 @@ const view = document.querySelector('#view')
 const form = document.querySelector('#member-form')
 const memberDialog = document.querySelector('#member-dialog')
 const deleteDialog = document.querySelector('#delete-dialog')
+const swipeDialog = document.querySelector('#swipe-dialog')
+const swipeDeck = document.querySelector('#swipe-deck')
+const swipeMuse = document.querySelector('#swipe-muse')
 const currentMember = () => state.members.find(member => member.id === state.selected) ?? state.members[0]
 const currentTab = () => ['saved', 'preferences'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'family'
 const money = (amount) => new Intl.NumberFormat('en-CH', { style: 'currency', currency: state.preferences.currency, minimumFractionDigits: 0 }).format(amount)
@@ -129,16 +134,17 @@ function familyView() {
         ${examplesPresent ? '<div class="example-note"><span>Sample profiles</span><button class="text-button" data-action="clear-examples">Clear samples</button></div>' : ''}
       </section>
       <section class="gift-panel" aria-labelledby="ideas-title">
-        <div class="section-heading"><h2 id="ideas-title">Gift ideas</h2>${member ? `<span class="subheading">For ${escape(member.name)}</span>` : ''}</div>
+        <div class="section-heading"><h2 id="ideas-title">Gift ideas</h2>${member ? `<button class="button primary swipe-entry" type="button" data-action="open-swipe">${icon('cards')} Swipe mode</button>` : ''}</div>
         ${member ? memberView(member) : `<div class="empty panel"><span class="empty-icon">${icon('gift')}</span><h3>Who are you shopping for?</h3><p>Add a family member with a few interests and a budget to see ideas here.</p></div>`}
       </section>
     </div>`
 }
 
-function suggestions(member) {
+function suggestions(member, inSwipeDeck = false) {
   const excluded = new Set([...member.saved.map(idea => idea.id), ...member.skipped])
   const muse = member.muse.filter(idea => idea.price <= member.budget)
-  return [...muse, ...recommend(member, state.preferences)].filter(idea => !excluded.has(idea.id))
+  const local = inSwipeDeck ? stGallenIdeas(member, state.preferences) : []
+  return [...muse, ...local, ...recommend(member, state.preferences)].filter(idea => !excluded.has(idea.id))
 }
 
 function museButton(member) {
@@ -154,14 +160,19 @@ const ideaSlug = (title) => title.toLowerCase().match(/[\p{L}\p{N}]+/gu)?.join('
 async function askMuse(member) {
   const id = member.id
   if (museLoading.has(id)) return
+  const startedInDeck = swipeDialog.open
+  let foundIdeas = false
+  let failure = ''
   museLoading.add(id)
   render()
+  if (startedInDeck) swipeMuse.innerHTML = museButton(member)
   try {
     const avoid = [...member.muse, ...member.saved].map(idea => idea.title)
+    const { name, relation, description, past, budget } = member
     const response = await fetch('/api/muse-ideas', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ member, preferences: state.preferences, avoid }),
+      body: JSON.stringify({ member: { name, relation, description, past, budget }, preferences: state.preferences, avoid }),
     })
     const result = await response.json().catch(() => ({}))
     if (!response.ok) throw new Error(result.error || 'Muse could not suggest ideas right now.')
@@ -170,18 +181,81 @@ async function askMuse(member) {
     const known = new Set([...member.muse.map(idea => idea.id), ...member.saved.map(idea => idea.id)])
     const fresh = result.ideas
       .map(idea => ({ ...idea, id: `muse-${ideaSlug(idea.title)}`, category: 'Muse pick' }))
-      .filter(idea => !known.has(idea.id))
+      .filter(idea => {
+        if (known.has(idea.id)) return false
+        known.add(idea.id)
+        return true
+      })
     if (!fresh.length) throw new Error('Muse didn’t find anything new. Try updating their profile.')
+    if (swipeDialog.open && state.selected === id) finishDeckVote()
     member.muse = [...fresh, ...member.muse]
+    foundIdeas = true
     if (state.selected === id) ideaIndex = 0
     persist(`Muse found ${fresh.length} new idea${fresh.length === 1 ? '' : 's'} for ${member.name}`)
   } catch (error) {
-    notify(error instanceof TypeError ? 'Could not reach Muse. Check your connection.' : error.message)
+    failure = error instanceof TypeError ? 'Could not reach Muse. Check your connection.' : error.message
+    if (!swipeDialog.open) notify(failure)
   } finally {
     museLoading.delete(id)
     render()
-    if (state.selected === id) view.querySelector('[data-action="muse"]')?.focus({ preventScroll: true })
+    const stillOnProfile = state.selected === id && currentTab() === 'family'
+    if (stillOnProfile && swipeDialog.open) {
+      if (foundIdeas) renderSwipeDeck()
+      else swipeMuse.innerHTML = museButton(member)
+      if (failure) swipeMuse.insertAdjacentHTML('beforeend', `<p class="muse-error" role="status">${escape(failure)}</p>`)
+      swipeMuse.querySelector('button')?.focus({ preventScroll: true })
+    } else if (stillOnProfile && foundIdeas && !startedInDeck && !memberDialog.open && !deleteDialog.open) {
+      openSwipeDeck()
+    } else if (stillOnProfile && !memberDialog.open && !deleteDialog.open) {
+      view.querySelector('[data-action="muse"]')?.focus({ preventScroll: true })
+    }
   }
+}
+
+function openSwipeDeck() {
+  document.querySelector('#swipe-status').textContent = ''
+  renderSwipeDeck()
+  swipeDialog.showModal()
+}
+
+function renderSwipeDeck() {
+  const member = currentMember()
+  const ideas = suggestions(member, true)
+  const idea = ideas[0]
+  document.querySelector('#swipe-title').textContent = `Gifts for ${member.name}`
+  swipeMuse.innerHTML = museButton(member)
+  if (!idea) {
+    swipeDeck.innerHTML = `
+      <div class="empty swipe-empty"><span class="empty-icon">${icon('gift')}</span><h3>You’ve reached the end</h3>
+      <p>${member.saved.length} ${member.saved.length === 1 ? 'idea' : 'ideas'} saved for ${escape(member.name)}.</p>
+      <div class="swipe-end-actions">${member.skipped.length ? `<button class="button secondary" data-deck-action="reset-skipped">Revisit skipped ideas</button>` : ''}
+      <a class="button primary" href="#saved" data-deck-action="shortlist">View shortlist</a></div></div>`
+    return
+  }
+  const photo = photoFor(idea)
+  swipeDeck.innerHTML = `
+    <div class="swipe-stack ${ideas.length > 1 ? 'has-more' : ''}">
+      <article class="swipe-card" id="swipe-card">
+        <div class="swipe-photo">
+          <img src="${photo.src}" alt="${escape(photo.alt)}" draggable="false">
+          <span class="meme-caption">${escape(photo.caption)}</span>
+          <span class="swipe-counter">${ideas.length} left</span>
+          <span class="swipe-stamp stamp-skip" aria-hidden="true">SKIP</span>
+          <span class="swipe-stamp stamp-save" aria-hidden="true">SAVE</span>
+        </div>
+        <div class="swipe-copy">
+          <div class="swipe-labels"><span class="idea-category">${escape(idea.category)} · ${styles[idea.style]}</span><span class="price">${idea.price ? `Est. ${money(idea.price)}` : 'Free'}</span></div>
+          <h3>${escape(idea.title)}</h3>
+          <p>${escape(idea.description)}</p>
+          ${idea.reason ? `<div class="reason">${icon('sparkle')}<p>${escape(idea.reason)}</p></div>` : ''}
+        </div>
+      </article>
+    </div>
+    <div class="swipe-actions">
+      <button class="button swipe-skip" data-deck-action="skip">${icon('x')} Skip</button>
+      <button class="button swipe-save" data-deck-action="save">${icon('heart')} Save idea</button>
+    </div>
+    <p class="swipe-hint">Swipe left to skip · Swipe right to save</p>`
 }
 
 function memberView(member) {
@@ -201,7 +275,7 @@ function memberView(member) {
         <span class="idea-category">${escape(idea.category)} <span>·</span> ${styles[idea.style]}</span>
         <h3>${escape(idea.title)}</h3>
         <p>${escape(idea.description)}</p>
-        <div class="reason">${icon('sparkle')}<p>${escape(idea.reason)}</p></div>
+        ${idea.reason ? `<div class="reason">${icon('sparkle')}<p>${escape(idea.reason)}</p></div>` : ''}
       </div>
       <div class="idea-controls">
         <div class="browse-controls" aria-label="Browse ideas">
@@ -317,18 +391,26 @@ deleteDialog.addEventListener('close', () => {
   nextFocus.focus({ preventScroll: true })
 })
 
-function vote(action) {
+function vote(action, inSwipeDeck = false) {
   const member = currentMember()
   if (!member) return
-  const ideas = suggestions(member)
-  const idea = ideas[ideaIndex]
+  const ideas = suggestions(member, inSwipeDeck)
+  const idea = ideas[inSwipeDeck ? 0 : ideaIndex]
   if (!idea) return
   if (action === 'save') member.saved.push(idea)
   else member.skipped.push(idea.id)
-  ideaIndex = Math.min(ideaIndex, Math.max(0, ideas.length - 2))
-  persist(action === 'save' ? 'Added to your shortlist' : 'Idea skipped')
+  ideaIndex = Math.min(ideaIndex, Math.max(0, suggestions(member).length - 1))
+  const message = action === 'save' ? 'Added to your shortlist' : 'Idea skipped'
+  persist(inSwipeDeck ? undefined : message)
   render()
-  view.querySelector(`[data-action="${action}"]`)?.focus({ preventScroll: true })
+  if (inSwipeDeck) {
+    renderSwipeDeck()
+    const nextAction = swipeDeck.querySelector(`[data-deck-action="${action}"]`) ?? swipeDeck.querySelector('[data-deck-action]')
+    nextAction?.focus({ preventScroll: true })
+    document.querySelector('#swipe-status').textContent = `${idea.title}. ${message}.`
+  } else {
+    view.querySelector(`[data-action="${action}"]`)?.focus({ preventScroll: true })
+  }
 }
 
 document.querySelector('#top-add').addEventListener('click', () => openMember())
@@ -341,6 +423,7 @@ view.addEventListener('click', event => {
   const { action, id, idea } = button.dataset
   const member = currentMember()
   if (action === 'add') return openMember()
+  if (action === 'open-swipe') return openSwipeDeck()
   if (action === 'edit') return openMember(member)
   if (action === 'delete') {
     deletingId = member.id
@@ -410,3 +493,97 @@ window.addEventListener('hashchange', () => {
 })
 updateIcons()
 render()
+
+let deckSwipe
+let deckAnimation
+let pendingVote
+
+function finishDeckVote() {
+  if (!pendingVote) return
+  const action = pendingVote
+  pendingVote = undefined
+  clearTimeout(deckAnimation)
+  vote(action, swipeDialog.open)
+}
+
+function chooseDeckAction(action) {
+  const card = swipeDeck.querySelector('#swipe-card')
+  if (!card || pendingVote) return
+  const distance = action === 'save' ? 1 : -1
+  card.classList.remove('dragging')
+  card.style.transform = `translateX(${distance * 110}%) rotate(${distance * 14}deg)`
+  card.style.opacity = '0'
+  card.style.setProperty(`--${action}`, '1')
+  pendingVote = action
+  deckAnimation = setTimeout(finishDeckVote, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 185)
+}
+
+swipeDeck.addEventListener('click', event => {
+  const action = event.target.closest('[data-deck-action]')?.dataset.deckAction
+  if (action === 'save' || action === 'skip') chooseDeckAction(action)
+  if (action === 'shortlist') swipeDialog.close()
+  if (action === 'reset-skipped') {
+    currentMember().skipped = []
+    ideaIndex = 0
+    persist()
+    render()
+    renderSwipeDeck()
+    swipeDeck.querySelector('[data-deck-action]')?.focus({ preventScroll: true })
+  }
+})
+
+swipeMuse.addEventListener('click', event => {
+  if (event.target.closest('[data-action="muse"]')) askMuse(currentMember())
+})
+
+swipeDialog.addEventListener('keydown', event => {
+  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+  event.preventDefault()
+  chooseDeckAction(event.key === 'ArrowRight' ? 'save' : 'skip')
+})
+swipeDialog.addEventListener('close', () => {
+  if (swipeDialog.open) return
+  finishDeckVote()
+  deckSwipe = undefined
+  view.querySelector('[data-action="open-swipe"]')?.focus({ preventScroll: true })
+})
+
+swipeDeck.addEventListener('pointerdown', event => {
+  const card = event.target.closest('#swipe-card')
+  if (!card || !event.isPrimary || event.button !== 0 || pendingVote) return
+  deckSwipe = { card, pointer: event.pointerId, x: event.clientX, y: event.clientY }
+  card.classList.add('dragging')
+  card.setPointerCapture(event.pointerId)
+})
+swipeDeck.addEventListener('pointermove', event => {
+  if (deckSwipe?.pointer !== event.pointerId) return
+  const { card, x, y } = deckSwipe
+  const horizontal = event.clientX - x
+  if (Math.abs(horizontal) < Math.abs(event.clientY - y)) return
+  const angle = Math.max(-18, Math.min(18, horizontal / 11))
+  const opacity = Math.min(1, Math.abs(horizontal) / 85)
+  card.style.transform = `translateX(${horizontal}px) rotate(${angle}deg)`
+  card.style.setProperty('--skip', horizontal < 0 ? opacity : 0)
+  card.style.setProperty('--save', horizontal > 0 ? opacity : 0)
+})
+
+function endDeckSwipe(event) {
+  if (deckSwipe?.pointer !== event.pointerId) return
+  const { card, x, y } = deckSwipe
+  deckSwipe = undefined
+  const horizontal = event.clientX - x
+  const vertical = event.clientY - y
+  if (event.type === 'pointerup' && Math.abs(horizontal) >= 70 && Math.abs(horizontal) > Math.abs(vertical) * 1.25) {
+    chooseDeckAction(horizontal > 0 ? 'save' : 'skip')
+    return
+  }
+  card.classList.remove('dragging')
+  card.style.removeProperty('transform')
+  card.style.removeProperty('--skip')
+  card.style.removeProperty('--save')
+}
+for (const eventName of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+  swipeDeck.addEventListener(eventName, endDeckSwipe)
+}
+
