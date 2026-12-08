@@ -25,7 +25,7 @@ const icons = {
   refresh: '<path d="M20 10a8 8 0 1 0-2 8m2-13v5h-5"/>',
   cards: '<rect x="7" y="4" width="13" height="17" rx="2"/><path d="m4 17-2-10a2 2 0 0 1 1-2l2-1"/>',
 }
-const categoryIcons = { Coffee: 'coffee', Outdoors: 'mountain', Reading: 'book', Gardening: 'leaf', 'Muse pick': 'sparkle' }
+const categoryIcons = { Coffee: 'coffee', Outdoors: 'mountain', Reading: 'book', Gardening: 'leaf', 'AI pick': 'sparkle' }
 const icon = (name) => `<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${icons[name]}</svg>`
 const escape = (value) => String(value).replace(/[&<>"']/g, character => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -56,7 +56,10 @@ let deletingId = null
 let ideaIndex = 0
 let toastTimer
 const museLoading = new Set()
-for (const member of state.members) member.muse ??= []
+for (const member of state.members) {
+  member.muse ??= []
+  for (const idea of [...member.muse, ...member.saved]) if (idea.category === 'Muse pick') idea.category = 'AI pick'
+}
 const view = document.querySelector('#view')
 const form = document.querySelector('#member-form')
 const memberDialog = document.querySelector('#member-dialog')
@@ -150,8 +153,8 @@ function suggestions(member, inSwipeDeck = false) {
 function museButton(member) {
   const loading = museLoading.has(member.id)
   return `<div class="muse-bar">
-    <button class="button secondary muse-button" data-action="muse" ${loading ? 'disabled aria-busy="true"' : ''}>${icon('sparkle')} ${loading ? 'Asking Muse…' : member.muse.length ? 'Ask Muse for more' : 'Find personalized ideas with Muse'}</button>
-    <small>Sends ${escape(member.name)}’s profile to Meta’s Muse AI.</small>
+    <button class="button secondary muse-button" data-action="muse" ${loading ? 'disabled aria-busy="true"' : ''}>${icon('sparkle')} ${loading ? 'Asking AI…' : member.muse.length ? 'Ask AI for more' : 'Ask AI'}</button>
+    <small>Sends ${escape(member.name)}’s profile to an AI service for personalized ideas.</small>
   </div>`
 }
 
@@ -175,25 +178,25 @@ async function askMuse(member) {
       body: JSON.stringify({ member: { name, relation, description, past, budget }, preferences: state.preferences, avoid }),
     })
     const result = await response.json().catch(() => ({}))
-    if (!response.ok) throw new Error(result.error || 'Muse could not suggest ideas right now.')
+    if (!response.ok) throw new Error(result.error || 'AI could not suggest ideas right now.')
     member = state.members.find(person => person.id === id)
     if (!member) return
     const known = new Set([...member.muse.map(idea => idea.id), ...member.saved.map(idea => idea.id)])
     const fresh = result.ideas
-      .map(idea => ({ ...idea, id: `muse-${ideaSlug(idea.title)}`, category: 'Muse pick' }))
+      .map(idea => ({ ...idea, id: `muse-${ideaSlug(idea.title)}`, category: 'AI pick' }))
       .filter(idea => {
         if (known.has(idea.id)) return false
         known.add(idea.id)
         return true
       })
-    if (!fresh.length) throw new Error('Muse didn’t find anything new. Try updating their profile.')
+    if (!fresh.length) throw new Error('AI didn’t find anything new. Try updating their profile.')
     if (swipeDialog.open && state.selected === id) finishDeckVote()
     member.muse = [...fresh, ...member.muse]
     foundIdeas = true
     if (state.selected === id) ideaIndex = 0
-    persist(`Muse found ${fresh.length} new idea${fresh.length === 1 ? '' : 's'} for ${member.name}`)
+    persist(`AI found ${fresh.length} new idea${fresh.length === 1 ? '' : 's'} for ${member.name}`)
   } catch (error) {
-    failure = error instanceof TypeError ? 'Could not reach Muse. Check your connection.' : error.message
+    failure = error instanceof TypeError ? 'Could not reach the AI. Check your connection.' : error.message
     if (!swipeDialog.open) notify(failure)
   } finally {
     museLoading.delete(id)
@@ -287,7 +290,7 @@ function memberView(member) {
           <button class="button secondary" data-action="skip">${icon('x')} Skip</button>
           <button class="button primary" data-action="save">${icon('heart')} Save idea</button>
         </div>
-      </div>` : `<div class="empty no-ideas"><span class="empty-icon">${icon('gift')}</span><h3>You’re all caught up</h3><p>${member.skipped.length ? 'Revisit skipped ideas, ask Muse, or update their profile for different matches.' : 'Ask Muse or update their interests or budget to look for more matches.'}</p>${member.skipped.length ? `<button class="button secondary" data-action="reset-skipped">${icon('refresh')} Revisit skipped ideas</button>` : ''}</div>`}
+      </div>` : `<div class="empty no-ideas"><span class="empty-icon">${icon('gift')}</span><h3>You’re all caught up</h3><p>${member.skipped.length ? 'Revisit skipped ideas, ask AI, or update their profile for different matches.' : 'Ask AI or update their interests or budget to look for more matches.'}</p>${member.skipped.length ? `<button class="button secondary" data-action="reset-skipped">${icon('refresh')} Revisit skipped ideas</button>` : ''}</div>`}
       ${museButton(member)}
     </div>`
 }

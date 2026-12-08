@@ -4,6 +4,7 @@
 const API_BASE = process.env.MUSE_API_BASE || 'https://api.meta.ai/v1'
 const MODEL = process.env.MUSE_MODEL || 'muse-spark-1.3'
 const STYLES = ['practical', 'experience', 'personal', 'handmade', 'treat']
+const STYLE_LABELS = { practical: 'practical', experience: 'experiences', personal: 'sentimental', handmade: 'handmade', treat: 'little luxuries' }
 const MAX_IDEAS = 6
 
 const ideaSchema = {
@@ -42,15 +43,18 @@ function buildPrompt(member, preferences) {
     `Past gifts (do not repeat or closely duplicate): ${member.past || 'none listed'}`,
     `Maximum budget: ${member.budget} ${preferences.currency}`,
   ]
-  if (preferences.styles.length) lines.push(`Giver prefers these gift styles: ${preferences.styles.join(', ')}`)
-  if (preferences.note) lines.push(`Giver's note about their gifting style: ${preferences.note}`)
+  if (preferences.styles.length) lines.push(`Giver's preferred gift styles: ${preferences.styles.map(style => STYLE_LABELS[style]).join(', ')}`)
+  if (preferences.note) lines.push(`Giver's own words about how they like to give gifts: ${preferences.note}`)
   if (member.avoid.length) lines.push(`Already suggested, do not repeat: ${member.avoid.join('; ')}`)
   return `Suggest ${MAX_IDEAS} distinct, specific Christmas gift ideas for this person.\n\n${lines.join('\n')}\n\n`
     + 'Each idea must fit within the budget, connect clearly to something in their profile, and be concrete enough to shop for or plan. '
     + 'Prefer St. Gallen, Switzerland, when it fits the person: for example a summertime Drei Weieren swim lesson voucher, '
     + 'an OLMA bratwurst and Bürli tasting, or an afternoon at the Abbey Library. Treat classes, tickets, and events as ideas '
     + 'to check or arrange. Do not invent merchants, current prices, or availability. '
-    + 'Mix styles where it makes sense. Avoid generic gift cards unless tied to a specific interest.'
+    + (preferences.styles.length || preferences.note
+      ? 'Respect the giver\'s gift preferences: most ideas should use their preferred styles, and every idea must fit their own words about how they give. '
+      : 'Mix styles where it makes sense. ')
+    + 'Avoid generic gift cards unless tied to a specific interest.'
 }
 
 function readBody(body) {
@@ -90,7 +94,7 @@ function cleanIdeas(raw, budget) {
 
 export async function POST(request) {
   const apiKey = process.env.MODEL_API_KEY
-  if (!apiKey) return json({ error: 'Muse is not set up yet. Add MODEL_API_KEY to the server environment.' }, 503)
+  if (!apiKey) return json({ error: 'AI ideas are not set up yet. Add MODEL_API_KEY to the server environment.' }, 503)
 
   let body
   try {
@@ -120,13 +124,13 @@ export async function POST(request) {
     })
   } catch (error) {
     const timedOut = error?.name === 'TimeoutError'
-    return json({ error: timedOut ? 'Muse took too long to answer. Try again.' : 'Could not reach Muse.' }, 502)
+    return json({ error: timedOut ? 'The AI took too long to answer. Try again.' : 'Could not reach the AI.' }, 502)
   }
 
   if (!response.ok) {
     console.error('Muse API error', response.status, (await response.text()).slice(0, 500))
     const status = response.status === 429 ? 429 : 502
-    return json({ error: status === 429 ? 'Muse is busy right now. Try again in a minute.' : 'Muse could not suggest ideas right now.' }, status)
+    return json({ error: status === 429 ? 'The AI is busy right now. Try again in a minute.' : 'AI could not suggest ideas right now.' }, status)
   }
 
   try {
@@ -135,6 +139,6 @@ export async function POST(request) {
     const ideas = cleanIdeas(JSON.parse(content), member.budget)
     return json({ ideas, model: MODEL })
   } catch {
-    return json({ error: 'Muse returned an unexpected answer. Try again.' }, 502)
+    return json({ error: 'The AI returned an unexpected answer. Try again.' }, 502)
   }
 }
