@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#193b31">
+  <meta name="description" content="Plan thoughtful Christmas gifts for the whole family.">
+  <title>Giftkeeper · Christmas gift planner</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <aside class="sidebar">
+    <a href="#family" class="brand" aria-label="Giftkeeper home"><span class="brand-icon" data-icon="gift"></span>Giftkeeper<span class="brand-dot">.</span></a>
+    <nav aria-label="Main navigation">
+      <a href="#family" data-tab="family"><span data-icon="users"></span><span>My family</span></a>
+      <a href="#saved" data-tab="saved"><span data-icon="heart"></span><span>Shortlist</span><span id="nav-count" class="nav-count"></span></a>
+      <a href="#preferences" data-tab="preferences"><span data-icon="sliders"></span><span>Gift preferences</span></a>
+    </nav>
+    <div class="sidebar-footer"><span data-icon="lock"></span><span>Stored on this device</span></div>
+  </aside>
+  <main id="main" tabindex="-1">
+    <header class="topbar">
+      <div class="season"><span data-icon="snow"></span><span id="season-label"></span></div>
+      <button class="button primary" id="top-add"><span data-icon="plus"></span> Add family member</button>
+    </header>
+    <div class="content" id="view"></div>
+  </main>
+  <dialog id="member-dialog" aria-labelledby="member-title">
+    <form id="member-form">
+      <div class="dialog-heading"><h2 id="member-title">Add a family member</h2><button class="icon-button" type="button" aria-label="Close" data-close="member-dialog"><span data-icon="x"></span></button></div>
+      <div class="form-grid">
+        <label>Name <input name="name" required maxlength="40" placeholder="e.g. Julia"></label>
+        <label>Relationship <input name="relation" maxlength="28" placeholder="e.g. Sister"></label>
+      </div>
+      <label>What are they into? <textarea name="description" maxlength="360" rows="3" placeholder="e.g. Loves pottery, hiking, and making good coffee at home"></textarea></label>
+      <label>Past gifts <textarea name="past" maxlength="360" rows="2" placeholder="e.g. A coffee grinder, a hiking guide"></textarea></label>
+      <label><span>Maximum budget (<span id="budget-currency"></span>)</span> <input name="budget" type="number" min="0" max="100000" step="0.01" required placeholder="50"></label>
+      <div class="dialog-actions"><button class="button secondary" type="button" data-close="member-dialog">Cancel</button><button class="button primary" type="submit">Save family member</button></div>
+    </form>
+  </dialog>
+  <dialog id="delete-dialog" aria-labelledby="delete-title">
+    <form method="dialog">
+      <div class="dialog-heading"><h2 id="delete-title">Remove family member?</h2><button class="icon-button" type="submit" value="cancel" aria-label="Close"><span data-icon="x"></span></button></div>
+      <p id="delete-description"></p>
+      <div class="dialog-actions"><button class="button secondary" value="cancel" autofocus>Cancel</button><button class="button danger" value="remove">Remove</button></div>
+    </form>
+  </dialog>
+  <div id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
