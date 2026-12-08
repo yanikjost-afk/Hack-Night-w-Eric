@@ -1,6 +1,6 @@
 const photos = [
   { file: 'weihern', alt: 'A swimmer in a Santa hat regrets dipping a toe in an icy lake.', caption: 'Me after saying “it’s actually quite warm”', match: /weiher|schwimm|swim|cold plunge|bathing/i },
-  { file: 'bratwurst', alt: 'A snooty waiter presents bratwurst and a bread roll with silver tongs.', caption: 'Fine dining. Hold the mustard.', match: /bratwurst|food|cook|baking|chocolate|coffee|espresso|tasting/i },
+  { file: 'bratwurst', alt: 'A snooty waiter presents bratwurst and a bread roll with silver tongs.', caption: 'Fine dining. Hold the mustard.', match: /bratwurst|\bfood\b(?!-)|cook|baking|chocolate|coffee|espresso|tasting/i },
   { file: 'olma', alt: 'Three piglets race for the lead at a fair.', caption: 'Me racing my siblings to the last present', match: /olma|piglet|games?\b|fair|concert/i },
   { file: 'outdoors', alt: 'A hiker braces as a green umbrella pulls them into the air.', caption: 'The forecast said “a light breeze”', match: /outdoor|hik\w*|camp\w*|ski\w*|mountain|travel|sport|garden/i },
   { file: 'books', alt: 'A proud reader hugs a huge book in front of the St. Gallen Abbey towers.', caption: 'Just a little holiday reading', match: /book|read\w*|mystery|novel|poetry|abbey|bibliothek/i },
@@ -8,9 +8,10 @@ const photos = [
 const surprise = { file: 'surprise', alt: 'A shocked gift recipient opens an envelope containing a tiny solar-powered cart.', caption: 'When the gift card needs assembly' }
 
 export function photoFor(idea) {
-  const label = `${idea.category} ${idea.title} ${idea.description}`
   const { file, alt, caption } = photos.find(photo => photo.file === idea.illustration)
-    ?? photos.find(photo => photo.match.test(label))
+    ?? photos.find(photo => photo.match.test(idea.title))
+    ?? photos.find(photo => photo.match.test(idea.category))
+    ?? photos.find(photo => photo.match.test(idea.description))
     ?? surprise
   return { src: `assets/swipe/${file}.webp`, alt, caption }
 }

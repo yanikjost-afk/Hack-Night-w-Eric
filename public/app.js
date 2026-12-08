@@ -15,7 +15,6 @@ const icons = {
   check: '<path d="m5 12 4 4L19 6"/>',
   edit: '<path d="m14 5 5 5M4 20l4-1L20 7a2 2 0 0 0-3-3L5 16l-1 4Z"/>',
   trash: '<path d="M4 7h16m-10 4v6m4-6v6M6 7l1 14h10l1-14M9 7V4h6v3"/>',
-  sparkle: '<path d="M12 3c.5 5 3 7.5 8 8-5 .5-7.5 3-8 8-.5-5-3-7.5-8-8 5-.5 7.5-3 8-8Zm7 12v6m-3-3h6M4 3v4M2 5h4"/>',
   coffee: '<path d="M3 8h14v6a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5V8Zm14 2h2a2 2 0 0 1 0 4h-2M2 22h18M7 2v3m5-3v3"/>',
   leaf: '<path d="M20 4c-1 8-2 14-10 14a5 5 0 0 1-5-5C5 6 13 4 20 4ZM4 21c4-5 7-8 12-12"/>',
   book: '<path d="M12 6v14M2 4h5a5 5 0 0 1 5 3 5 5 0 0 1 5-3h5v14h-5a5 5 0 0 0-5 3 5 5 0 0 0-5-3H2z"/>',
@@ -25,7 +24,6 @@ const icons = {
   refresh: '<path d="M20 10a8 8 0 1 0-2 8m2-13v5h-5"/>',
   cards: '<rect x="7" y="4" width="13" height="17" rx="2"/><path d="m4 17-2-10a2 2 0 0 1 1-2l2-1"/>',
 }
-const categoryIcons = { Coffee: 'coffee', Outdoors: 'mountain', Reading: 'book', Gardening: 'leaf', 'AI pick': 'sparkle' }
 const icon = (name) => `<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${icons[name]}</svg>`
 const escape = (value) => String(value).replace(/[&<>"']/g, character => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -70,6 +68,7 @@ const swipeMuse = document.querySelector('#swipe-muse')
 const currentMember = () => state.members.find(member => member.id === state.selected) ?? state.members[0]
 const currentTab = () => ['saved', 'preferences'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'family'
 const money = (amount) => new Intl.NumberFormat('en-CH', { style: 'currency', currency: state.preferences.currency, minimumFractionDigits: 0 }).format(amount)
+const priceTag = (idea) => `<span class="price">${idea.price ? `Est. ${money(idea.price)}` : 'Free'}</span>`
 
 function notify(message) {
   const toast = document.querySelector('#toast')
@@ -114,14 +113,14 @@ function familyView() {
     <section class="hero" aria-labelledby="hero-title">
       <div class="hero-content">
         <p class="eyebrow">${icon('snow')} The Christmas gift planner</p>
-        <h1 id="hero-title">Good gifts.<br>Better Christmas.</h1>
-        <p>Thoughtful ideas for everyone on your list.</p>
+        <h1 id="hero-title">One gift list<br>for the whole family</h1>
+        <p>Ideas matched to each person’s interests and budget, kept on this device</p>
       </div>
     </section>
     <section class="metrics" aria-label="Gift plan summary">
-      <div class="metric"><span class="metric-icon mint">${icon('users')}</span><div><strong>${state.members.length}</strong><span>Family members</span></div></div>
-      <div class="metric"><span class="metric-icon blush">${icon('heart')}</span><div><strong>${savedCount} <small>of ${state.members.length}</small></strong><span>With a saved idea</span></div></div>
-      <div class="metric"><span class="metric-icon sand">${icon('gift')}</span><div><strong>${money(totalBudget)}</strong><span>Total gift budget</span></div></div>
+      <div class="metric"><div><strong>${state.members.length}</strong><span>Family members</span></div></div>
+      <div class="metric"><div><strong>${savedCount} <small>of ${state.members.length}</small></strong><span>With a saved idea</span></div></div>
+      <div class="metric"><div><strong>${money(totalBudget)}</strong><span>Total gift budget</span></div></div>
     </section>
     <div class="dashboard">
       <section class="people-panel" aria-labelledby="family-title">
@@ -153,7 +152,7 @@ function suggestions(member, inSwipeDeck = false) {
 function museButton(member) {
   const loading = museLoading.has(member.id)
   return `<div class="muse-bar">
-    <button class="button secondary muse-button" data-action="muse" ${loading ? 'disabled aria-busy="true"' : ''}>${icon('sparkle')} ${loading ? 'Asking AI…' : member.muse.length ? 'Ask AI for more' : 'Ask AI'}</button>
+    <button class="button secondary muse-button" data-action="muse" ${loading ? 'disabled aria-busy="true"' : ''}>${loading ? 'Asking AI…' : member.muse.length ? 'Ask AI for more' : 'Ask AI'}</button>
     <small>Sends ${escape(member.name)}’s profile to an AI service for personalized ideas.</small>
   </div>`
 }
@@ -247,10 +246,10 @@ function renderSwipeDeck() {
           <span class="swipe-stamp stamp-save" aria-hidden="true">SAVE</span>
         </div>
         <div class="swipe-copy">
-          <div class="swipe-labels"><span class="idea-category">${escape(idea.category)} · ${styles[idea.style]}</span><span class="price">${idea.price ? `Est. ${money(idea.price)}` : 'Free'}</span></div>
+          <div class="swipe-labels"><span class="idea-category">${escape(idea.category)} · ${styles[idea.style]}</span>${priceTag(idea)}</div>
           <h3>${escape(idea.title)}</h3>
           <p>${escape(idea.description)}</p>
-          ${idea.reason ? `<div class="reason">${icon('sparkle')}<p>${escape(idea.reason)}</p></div>` : ''}
+          ${idea.reason ? `<div class="reason"><p>${escape(idea.reason)}</p></div>` : ''}
         </div>
       </article>
     </div>
@@ -274,11 +273,10 @@ function memberView(member) {
       </div>
       ${idea ? `
       <div class="idea-card" id="idea-card" aria-label="Current gift idea">
-        <div class="idea-top"><span class="idea-icon">${icon(categoryIcons[idea.category] ?? 'gift')}</span><span class="price">${idea.price ? `Est. ${money(idea.price)}` : 'Free'}</span></div>
-        <span class="idea-category">${escape(idea.category)} <span>·</span> ${styles[idea.style]}</span>
+        <div class="idea-top"><span class="idea-category">${escape(idea.category)} <span>·</span> ${styles[idea.style]}</span>${priceTag(idea)}</div>
         <h3>${escape(idea.title)}</h3>
         <p>${escape(idea.description)}</p>
-        ${idea.reason ? `<div class="reason">${icon('sparkle')}<p>${escape(idea.reason)}</p></div>` : ''}
+        ${idea.reason ? `<div class="reason"><p>${escape(idea.reason)}</p></div>` : ''}
       </div>
       <div class="idea-controls">
         <div class="browse-controls" aria-label="Browse ideas">
@@ -304,7 +302,7 @@ function shortlistView() {
         <div class="shortlist-person">${personAvatar(person)}<h2>${escape(person.name)}</h2><span class="subheading">${money(person.budget)} budget</span></div>
         <div class="shortlist-grid">${person.saved.map(idea => `
           <article class="panel saved-card">
-            <div class="idea-top"><span class="price">${idea.price ? `Est. ${money(idea.price)}` : 'Free'}</span><button class="icon-button" data-action="unsave" data-id="${person.id}" data-idea="${escape(idea.id)}" aria-label="Remove ${escape(idea.title)} from shortlist">${icon('trash')}</button></div>
+            <div class="idea-top">${priceTag(idea)}<button class="icon-button" data-action="unsave" data-id="${person.id}" data-idea="${escape(idea.id)}" aria-label="Remove ${escape(idea.title)} from shortlist">${icon('trash')}</button></div>
             <h3>${escape(idea.title)}</h3><p>${escape(idea.description)}</p>
             ${idea.price ? `<a class="text-button search-link" href="https://www.google.com/search?q=${encodeURIComponent(idea.title.replace(/^an?\s+/i, ''))}" target="_blank" rel="noopener noreferrer">${icon('search')} Search for this gift ${icon('arrow')}</a>` : ''}
           </article>`).join('')}</div>
