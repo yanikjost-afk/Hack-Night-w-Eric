@@ -7,6 +7,8 @@ const photos = [
 ]
 const surprise = { file: 'surprise', alt: 'A shocked gift recipient opens an envelope containing a tiny solar-powered cart.', caption: 'When the gift card needs assembly' }
 
+export const photoSources = [...photos, surprise].map(photo => `assets/swipe/${photo.file}.webp`)
+
 export function photoFor(idea) {
   const { file, alt, caption } = photos.find(photo => photo.file === idea.illustration)
     ?? photos.find(photo => photo.match.test(idea.title))
