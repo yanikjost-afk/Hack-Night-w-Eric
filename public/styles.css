@@ -235,43 +235,45 @@ legend { font-weight: 600; margin-bottom: 8px; }
 #swipe-dialog { width: min(94vw, 512px); max-height: 94dvh; background: #f8f4ea; }
 #swipe-dialog::backdrop { background: #122d25cc; }
 .swipe-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 20px 12px; }
-.swipe-heading .eyebrow { margin-bottom: 4px; }
-.swipe-heading h2 { font-size: 28px; }
+.swipe-heading h2 { font-size: 23px; }
 #swipe-deck { position: relative; padding: 0 20px 12px; }
 .swipe-ghost { position: absolute; z-index: 2; margin: 0; pointer-events: none; transition: transform 240ms var(--ease), opacity 240ms var(--ease); }
 .swipe-stack { position: relative; isolation: isolate; }
 .swipe-stack.has-more::after { content: ""; position: absolute; z-index: -1; inset: 8px 12px -8px; border: 1px solid #e3d6bc; border-radius: 16px; background: #eae2d0; }
 .swipe-card { --tag-hole: #fffdf6; position: relative; overflow: hidden; border: 1px solid #e3d6bc; border-radius: 16px; background: #fffdf6; touch-action: pan-y; cursor: grab; user-select: none; will-change: transform; transition: transform 200ms var(--ease), opacity 200ms var(--ease); }
 .swipe-card.dragging { cursor: grabbing; transition: none; }
-.swipe-photo { position: relative; width: 100%; height: min(36dvh, 284px); overflow: hidden; background: #eae2d0; }
+.swipe-photo { position: relative; width: 100%; height: min(56dvh, 450px); overflow: hidden; background: #fff; }
 .swipe-photo img { display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
-.swipe-counter { position: absolute; top: 12px; right: 12px; border-radius: 6px; padding: 4px 8px; background: #193b31d9; color: white; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .swipe-stamp { position: absolute; top: 24px; padding: 4px 8px; border: 3px solid currentColor; border-radius: 8px; font-size: 24px; font-weight: 700; letter-spacing: .06em; background: #fffdf6; }
 .stamp-skip { right: 56px; opacity: var(--skip, 0); color: #a6312f; transform: rotate(12deg); }
 .stamp-save { left: 16px; opacity: var(--save, 0); color: #32654d; transform: rotate(-12deg); }
-.swipe-copy { padding: 12px 16px 16px; }
-.swipe-labels { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
-.swipe-copy h3 { margin: 8px 0 4px; font-size: clamp(24px, 4.7vw, 32px); letter-spacing: -.03em; }
-.swipe-copy p { color: var(--ink-2); font-size: 14px; overflow-wrap: anywhere; }
-.swipe-copy .reason p { font-size: 13px; }
+.swipe-copy { padding: 12px 16px 15px; text-align: center; font-size: clamp(23px, 5vw, 32px); letter-spacing: -.025em; }
 .swipe-actions { display: flex; justify-content: center; gap: 12px; margin: 20px 0 4px; }
-.swipe-actions .button { min-width: 112px; min-height: 44px; }
+.swipe-actions .button { width: 52px; min-height: 48px; padding: 0; border-radius: 50%; }
 .swipe-skip { color: #813835; background: #f7e6e1; border-color: #e9c9c2; }
 .swipe-skip:hover { background: #f1d5cd; }
 .swipe-save { color: #fffdf3; background: var(--green); }
 .swipe-save:hover { background: var(--green-hover); }
-.swipe-hint { text-align: center; color: var(--muted); font-size: 12px; }
 .swipe-end-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
-.swipe-muse { padding: 0 20px 12px; }
-.swipe-muse .muse-bar { margin: 0; padding-top: 8px; }
-.swipe-muse .button { min-height: 32px; padding: 4px 12px; }
-.meme-caption { position: absolute; inset: auto 0 0; padding: 32px 12px 12px; background: linear-gradient(transparent, #161613e8); color: #fffdf4; text-align: center; font-size: clamp(18px, 4vw, 24px); font-weight: 600; line-height: 1.1; text-shadow: 0 1px 4px #161613; text-wrap: balance; }
-.muse-error { color: #813835; font-size: 13px; margin-top: 8px; }
+.muse-error { color: #813835; font-size: 13px; margin: 0 20px 12px; }
 @media (max-width: 430px) {
   .swipe-heading { padding: 12px 12px 8px; }
   #swipe-deck { padding-inline: 12px; }
-  .swipe-photo { height: min(32dvh, 232px); }
+  .swipe-photo { height: min(52dvh, 360px); }
 }
 @media (prefers-reduced-motion: reduce) {
   .swipe-card, .button, .person, .sidebar nav a, .icon-button, #toast { transition: none; }
 }
+.swipe-header-actions { display: flex; align-items: center; gap: 7px; }
+.swipe-ai[aria-busy="true"] { opacity: .6; cursor: progress; }
+.swipe-photo.product-photo img { object-fit: contain; padding: 16px; }
+.swipe-actions .button svg { width: 22px; height: 22px; }
+.product-rating { color: var(--ink); font-weight: 700; margin-top: 7px; }
+.voice-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+.voice-controls label { margin: 0 auto 0 0; }
+.voice-controls select { width: auto; max-width: 135px; padding: 5px; font-size: 13px; }
+.voice-button { min-height: 32px; padding: 4px 8px; }
+.voice-button[aria-pressed="true"] { background: #f7e6e1; color: #813835; }
+.dictation-status { color: var(--muted); font-size: 13px; margin: 0 0 8px; }
+.dictation-status:empty { display: none; }
+#member-description { display: block; margin-bottom: 9px; }

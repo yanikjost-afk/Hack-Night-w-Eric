@@ -17,9 +17,10 @@ const ideaSchema = {
       items: {
         type: 'object',
         additionalProperties: false,
-        required: ['title', 'price', 'style', 'description', 'reason'],
+        required: ['title', 'shortTitle', 'price', 'style', 'description', 'reason'],
         properties: {
           title: { type: 'string', description: 'Short gift name, e.g. "A pottery glaze sampler"' },
+          shortTitle: { type: 'string', description: 'Two to five words for the swipe card, e.g. "Pottery glaze sampler"' },
           price: { type: 'number', description: 'Estimated price in the given currency; 0 if free' },
           style: { type: 'string', enum: STYLES },
           description: { type: 'string', description: 'One sentence on what exactly to get or do' },
@@ -83,6 +84,7 @@ function cleanIdeas(raw, budget) {
   return ideas
     .map(idea => ({
       title: text(idea?.title, 80),
+      shortTitle: text(idea?.shortTitle, 55),
       price: Math.max(0, Math.round(Number(idea?.price) || 0)),
       style: STYLES.includes(idea?.style) ? idea.style : 'personal',
       description: text(idea?.description, 280),

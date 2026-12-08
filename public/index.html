@@ -38,10 +38,21 @@
         <label>Name <input name="name" required maxlength="40" placeholder="e.g. Julia"></label>
         <label>Relationship <input name="relation" maxlength="28" placeholder="e.g. Sister"></label>
       </div>
-      <label>What are they into? <textarea name="description" maxlength="360" rows="3" placeholder="e.g. Loves pottery, hiking, and making good coffee at home"></textarea></label>
+      <div class="voice-controls">
+        <label for="member-description">What are they into?</label>
+        <button id="dictate-description" class="button secondary voice-button" type="button" aria-pressed="false"><span data-icon="mic"></span><span id="dictation-label">Dictate</span></button>
+        <select id="dictation-language" aria-label="Dictation language">
+          <option value="en-GB">English</option>
+          <option value="de-CH">Deutsch (CH)</option>
+          <option value="fr-CH">Français (CH)</option>
+          <option value="it-CH">Italiano (CH)</option>
+        </select>
+      </div>
+      <textarea id="member-description" name="description" maxlength="360" rows="3" placeholder="e.g. Loves pottery, hiking, and making good coffee at home" aria-describedby="dictation-status"></textarea>
+      <p id="dictation-status" class="dictation-status" role="status"></p>
       <label>Past gifts <textarea name="past" maxlength="360" rows="2" placeholder="e.g. A coffee grinder, a hiking guide"></textarea></label>
       <label><span>Maximum budget (<span id="budget-currency"></span>)</span> <input name="budget" type="number" min="0" max="100000" step="0.01" required placeholder="50"></label>
-      <div class="dialog-actions"><button class="button secondary" type="button" data-close="member-dialog">Cancel</button><button class="button primary" type="submit">Save family member</button></div>
+      <div class="dialog-actions"><button class="button secondary" type="button" data-close="member-dialog">Cancel</button><button class="button primary" type="submit">Save &amp; swipe</button></div>
     </form>
   </dialog>
   <dialog id="delete-dialog" aria-labelledby="delete-title">
@@ -53,11 +64,14 @@
   </dialog>
   <dialog id="swipe-dialog" aria-labelledby="swipe-title">
     <header class="swipe-heading">
-      <div><p class="eyebrow">Swipe mode</p><h2 id="swipe-title">Gift ideas</h2></div>
-      <button class="icon-button" type="button" aria-label="Close swipe mode" data-close="swipe-dialog"><span data-icon="x"></span></button>
+      <h2 id="swipe-title">Gift ideas</h2>
+      <div class="swipe-header-actions">
+        <span id="swipe-muse"></span>
+        <button class="icon-button" type="button" aria-label="Close swipe mode" data-close="swipe-dialog"><span data-icon="x"></span></button>
+      </div>
     </header>
     <div id="swipe-deck"></div>
-    <footer id="swipe-muse" class="swipe-muse"></footer>
+    <p id="swipe-error" class="muse-error" role="status" hidden></p>
     <p id="swipe-status" class="visually-hidden" role="status"></p>
   </dialog>
   <div id="toast" role="status" aria-live="polite"></div>

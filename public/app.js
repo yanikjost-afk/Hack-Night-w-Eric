@@ -1,7 +1,11 @@
+import { addDescriptionDictation } from './dictation.js'
+import { swissGiftIdeas } from './swiss-gifts.js'
 import { recommend, styles } from './ideas.js'
-import { photoFor, photoSources, stGallenIdeas } from './swipe-ideas.js'
+import { photoFor, stGallenIdeas, swipeTitle } from './swipe-ideas.js'
 
 const icons = {
+  sparkle: '<path d="M12 3c.5 5 3 7.5 8 8-5 .5-7.5 3-8 8-.5-5-3-7.5-8-8 5-.5 7.5-3 8-8Zm7 12v6m-3-3h6M4 3v4M2 5h4"/>',
+  mic: '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5m-4 0h8"/>',
   gift: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v8h14v-8M12 8v12m0-12c-8 0-6-7-2-5 1 1 2 3 2 5Zm0 0c8 0 6-7 2-5-1 1-2 3-2 5Z"/>',
   users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m20 0v-2a4 4 0 0 0-3-4m-2-12a4 4 0 0 1 0 8"/><circle cx="9" cy="7" r="4"/>',
   heart: '<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1 7.8 7.8 7.8-7.8 1.1-1.1a5.5 5.5 0 0 0-.1-7.8Z"/>',
@@ -66,10 +70,12 @@ const deleteDialog = document.querySelector('#delete-dialog')
 const swipeDialog = document.querySelector('#swipe-dialog')
 const swipeDeck = document.querySelector('#swipe-deck')
 const swipeMuse = document.querySelector('#swipe-muse')
+const swipeError = document.querySelector('#swipe-error')
+const resetDictation = addDescriptionDictation(memberDialog)
 const currentMember = () => state.members.find(member => member.id === state.selected) ?? state.members[0]
 const currentTab = () => ['saved', 'preferences'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'family'
-const money = (amount) => new Intl.NumberFormat('en-CH', { style: 'currency', currency: state.preferences.currency, minimumFractionDigits: 0 }).format(amount)
-const priceTag = (idea) => `<span class="price">${idea.price ? `Est. ${money(idea.price)}` : 'Free'}</span>`
+const money = (amount, currency = state.preferences.currency) => new Intl.NumberFormat('en-CH', { style: 'currency', currency, minimumFractionDigits: 0 }).format(amount)
+const priceTag = (idea) => `<span class="price">${idea.price ? `Est. ${money(idea.price, idea.currency)}` : 'Free'}</span>`
 
 function notify(message) {
   const toast = document.querySelector('#toast')
@@ -147,11 +153,16 @@ function suggestions(member, inSwipeDeck = false) {
   const excluded = new Set([...member.saved.map(idea => idea.id), ...member.skipped])
   const muse = member.muse.filter(idea => idea.price <= member.budget)
   const local = inSwipeDeck ? stGallenIdeas(member, state.preferences) : []
-  return [...muse, ...local, ...recommend(member, state.preferences)].filter(idea => !excluded.has(idea.id))
+  const products = inSwipeDeck ? swissGiftIdeas(member, state.preferences) : []
+  const matched = products.filter(product => product.matched)
+  const otherProducts = products.filter(product => !product.matched)
+  return [...muse, ...matched, ...local, ...otherProducts, ...recommend(member, state.preferences)]
+    .filter(idea => !excluded.has(idea.id))
 }
 
-function museButton(member) {
+function museButton(member, compact = false) {
   const loading = museLoading.has(member.id)
+  if (compact) return `<button class="icon-button swipe-ai" type="button" data-action="muse" aria-label="${loading ? 'Asking AI' : 'Ask AI'}" title="Ask AI for ideas" aria-description="Sends this family member’s profile to the AI service." ${loading ? 'disabled aria-busy="true"' : ''}>${icon('sparkle')}</button>`
   return `<div class="muse-bar">
     <button class="button secondary muse-button" data-action="muse" ${loading ? 'disabled aria-busy="true"' : ''}>${loading ? 'Asking AI…' : member.muse.length ? 'Ask AI for more' : 'Ask AI'}</button>
     <small>Sends ${escape(member.name)}’s profile to an AI service for personalized ideas.</small>
@@ -168,7 +179,10 @@ async function askMuse(member) {
   let failure = ''
   museLoading.add(id)
   render()
-  if (startedInDeck) swipeMuse.innerHTML = museButton(member)
+  if (startedInDeck) {
+    swipeError.hidden = true
+    swipeMuse.innerHTML = museButton(member, true)
+  }
   try {
     const avoid = [...member.muse, ...member.saved].map(idea => idea.title)
     const { name, relation, description, past, budget } = member
@@ -203,8 +217,9 @@ async function askMuse(member) {
     const stillOnProfile = state.selected === id && currentTab() === 'family'
     if (stillOnProfile && swipeDialog.open) {
       if (foundIdeas) renderSwipeDeck()
-      else swipeMuse.innerHTML = museButton(member)
-      if (failure) swipeMuse.insertAdjacentHTML('beforeend', `<p class="muse-error" role="status">${escape(failure)}</p>`)
+      else swipeMuse.innerHTML = museButton(member, true)
+      swipeError.textContent = failure
+      swipeError.hidden = !failure
       swipeMuse.querySelector('button')?.focus({ preventScroll: true })
     } else if (stillOnProfile && foundIdeas && !startedInDeck && !memberDialog.open && !deleteDialog.open) {
       openSwipeDeck()
@@ -214,22 +229,27 @@ async function askMuse(member) {
   }
 }
 
-const preloadedPhotos = []
-function preloadSwipePhotos() {
-  if (preloadedPhotos.length) return
-  for (const src of photoSources) {
+let upcomingPhotos = new Map()
+
+function preloadSwipePhotos(ideas) {
+  const upcoming = new Map()
+  for (const idea of ideas.slice(0, 3)) {
+    const { src } = photoFor(idea)
+    if (upcomingPhotos.has(src)) {
+      upcoming.set(src, upcomingPhotos.get(src))
+      continue
+    }
     const image = new Image()
     image.src = src
     image.decode().catch(() => {})
-    preloadedPhotos.push(image)
+    upcoming.set(src, image)
   }
+  upcomingPhotos = upcoming
 }
-if ('requestIdleCallback' in window) requestIdleCallback(preloadSwipePhotos)
-else setTimeout(preloadSwipePhotos, 1000)
 
 function openSwipeDeck() {
-  preloadSwipePhotos()
   document.querySelector('#swipe-status').textContent = ''
+  swipeError.hidden = true
   renderSwipeDeck()
   swipeDialog.showModal()
 }
@@ -237,9 +257,10 @@ function openSwipeDeck() {
 function renderSwipeDeck() {
   const member = currentMember()
   const ideas = suggestions(member, true)
+  preloadSwipePhotos(ideas)
   const idea = ideas[0]
   document.querySelector('#swipe-title').textContent = `Gifts for ${member.name}`
-  swipeMuse.innerHTML = museButton(member)
+  swipeMuse.innerHTML = museButton(member, true)
   if (!idea) {
     swipeDeck.innerHTML = `
       <div class="empty swipe-empty"><span class="empty-icon">${icon('gift')}</span><h3>You’ve reached the end</h3>
@@ -252,26 +273,18 @@ function renderSwipeDeck() {
   swipeDeck.innerHTML = `
     <div class="swipe-stack ${ideas.length > 1 ? 'has-more' : ''}">
       <article class="swipe-card" id="swipe-card">
-        <div class="swipe-photo">
+        <div class="swipe-photo${idea.image ? ' product-photo' : ''}">
           <img src="${photo.src}" alt="${escape(photo.alt)}" draggable="false">
-          <span class="meme-caption">${escape(photo.caption)}</span>
-          <span class="swipe-counter">${ideas.length} left</span>
           <span class="swipe-stamp stamp-skip" aria-hidden="true">SKIP</span>
           <span class="swipe-stamp stamp-save" aria-hidden="true">SAVE</span>
         </div>
-        <div class="swipe-copy">
-          <div class="swipe-labels"><span class="idea-category">${escape(idea.category)} · ${styles[idea.style]}</span>${priceTag(idea)}</div>
-          <h3>${escape(idea.title)}</h3>
-          <p>${escape(idea.description)}</p>
-          ${idea.reason ? `<div class="reason"><p>${escape(idea.reason)}</p></div>` : ''}
-        </div>
+        <h3 class="swipe-copy" title="${escape(idea.title)}">${escape(swipeTitle(idea))}</h3>
       </article>
     </div>
     <div class="swipe-actions">
-      <button class="button swipe-skip" data-deck-action="skip">${icon('x')} Skip</button>
-      <button class="button swipe-save" data-deck-action="save">${icon('heart')} Save idea</button>
-    </div>
-    <p class="swipe-hint">Swipe left to skip · Swipe right to save</p>`
+      <button class="button swipe-skip" data-deck-action="skip" aria-label="Skip" title="Skip">${icon('x')}</button>
+      <button class="button swipe-save" data-deck-action="save" aria-label="Save idea" title="Save idea">${icon('heart')}</button>
+    </div>`
 }
 
 function memberView(member) {
@@ -307,7 +320,7 @@ function memberView(member) {
     </div>`
 }
 
-const savedTotal = (person) => person.saved.reduce((sum, idea) => sum + (Number(idea.price) || 0), 0)
+const savedTotal = (person) => person.saved.filter(idea => !idea.currency || idea.currency === state.preferences.currency).reduce((sum, idea) => sum + (Number(idea.price) || 0), 0)
 
 function shortlistView() {
   const people = state.members.filter(member => member.saved.length)
@@ -326,7 +339,7 @@ function shortlistView() {
           <article class="panel saved-card">
             <div class="idea-top">${priceTag(idea)}<button class="icon-button" data-action="unsave" data-id="${person.id}" data-idea="${escape(idea.id)}" aria-label="Remove ${escape(idea.title)} from shortlist">${icon('trash')}</button></div>
             <h3>${escape(idea.title)}</h3><p>${escape(idea.description)}</p>
-            ${idea.price ? `<a class="text-button search-link" href="https://www.google.com/search?q=${encodeURIComponent(idea.title.replace(/^an?\s+/i, ''))}" target="_blank" rel="noopener noreferrer">${icon('search')} Search for this gift ${icon('arrow')}</a>` : ''}
+            ${idea.url ? `<p class="product-rating">★ ${idea.rating.toFixed(1)}/5 · ${idea.reviewCount} Galaxus reviews</p><a class="text-button search-link" href="${escape(idea.url)}" target="_blank" rel="noopener noreferrer">View at Galaxus ${icon('arrow')}</a>` : idea.price ? `<a class="text-button search-link" href="https://www.google.com/search?q=${encodeURIComponent(idea.title.replace(/^an?\s+/i, ''))}" target="_blank" rel="noopener noreferrer">${icon('search')} Search for this gift ${icon('arrow')}</a>` : ''}
           </article>`).join('')}</div>
       </section>`
     }).join('') : `
@@ -364,6 +377,8 @@ function render() {
 function openMember(member) {
   editingId = member?.id ?? null
   form.reset()
+  resetDictation()
+  form.querySelector('button[type="submit"]').textContent = member ? 'Save changes' : 'Save & swipe'
   document.querySelector('#member-title').textContent = member ? `Edit ${member.name}` : 'Add a family member'
   document.querySelector('#budget-currency').textContent = state.preferences.currency
   for (const key of ['name', 'relation', 'description', 'past', 'budget']) form.elements[key].value = member?.[key] ?? ''
@@ -400,7 +415,8 @@ form.addEventListener('submit', event => {
   persist(previous ? 'Profile updated' : 'Family member added')
   memberDialog.close()
   render()
-  view.querySelector('.person.active')?.focus({ preventScroll: true })
+  if (!previous) openSwipeDeck()
+  else (view.querySelector('.person.active') ?? document.querySelector('[data-tab="saved"]'))?.focus({ preventScroll: true })
 })
 form.elements.name.addEventListener('input', () => form.elements.name.setCustomValidity(''))
 
