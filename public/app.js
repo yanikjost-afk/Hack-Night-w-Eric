@@ -23,7 +23,7 @@ const icons = {
   arrow: '<path d="M7 17 17 7M7 7h10v10"/>',
   refresh: '<path d="M20 10a8 8 0 1 0-2 8m2-13v5h-5"/>',
 }
-const categoryIcons = { Coffee: 'coffee', Outdoors: 'mountain', Reading: 'book', Gardening: 'leaf' }
+const categoryIcons = { Coffee: 'coffee', Outdoors: 'mountain', Reading: 'book', Gardening: 'leaf', 'Muse pick': 'sparkle' }
 const icon = (name) => `<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${icons[name]}</svg>`
 const escape = (value) => String(value).replace(/[&<>"']/g, character => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -53,6 +53,8 @@ let editingId = null
 let deletingId = null
 let ideaIndex = 0
 let toastTimer
+const museLoading = new Set()
+for (const member of state.members) member.muse ??= []
 const view = document.querySelector('#view')
 const form = document.querySelector('#member-form')
 const memberDialog = document.querySelector('#member-dialog')
@@ -135,7 +137,51 @@ function familyView() {
 
 function suggestions(member) {
   const excluded = new Set([...member.saved.map(idea => idea.id), ...member.skipped])
-  return recommend(member, state.preferences).filter(idea => !excluded.has(idea.id))
+  const muse = member.muse.filter(idea => idea.price <= member.budget)
+  return [...muse, ...recommend(member, state.preferences)].filter(idea => !excluded.has(idea.id))
+}
+
+function museButton(member) {
+  const loading = museLoading.has(member.id)
+  return `<div class="muse-bar">
+    <button class="button secondary muse-button" data-action="muse" ${loading ? 'disabled aria-busy="true"' : ''}>${icon('sparkle')} ${loading ? 'Asking Muse…' : member.muse.length ? 'Ask Muse for more' : 'Find personalized ideas with Muse'}</button>
+    <small>Sends ${escape(member.name)}’s profile to Meta’s Muse AI.</small>
+  </div>`
+}
+
+const ideaSlug = (title) => title.toLowerCase().match(/[\p{L}\p{N}]+/gu)?.join('-') ?? 'idea'
+
+async function askMuse(member) {
+  const id = member.id
+  if (museLoading.has(id)) return
+  museLoading.add(id)
+  render()
+  try {
+    const avoid = [...member.muse, ...member.saved].map(idea => idea.title)
+    const response = await fetch('/api/muse-ideas', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ member, preferences: state.preferences, avoid }),
+    })
+    const result = await response.json().catch(() => ({}))
+    if (!response.ok) throw new Error(result.error || 'Muse could not suggest ideas right now.')
+    member = state.members.find(person => person.id === id)
+    if (!member) return
+    const known = new Set([...member.muse.map(idea => idea.id), ...member.saved.map(idea => idea.id)])
+    const fresh = result.ideas
+      .map(idea => ({ ...idea, id: `muse-${ideaSlug(idea.title)}`, category: 'Muse pick' }))
+      .filter(idea => !known.has(idea.id))
+    if (!fresh.length) throw new Error('Muse didn’t find anything new. Try updating their profile.')
+    member.muse = [...fresh, ...member.muse]
+    if (state.selected === id) ideaIndex = 0
+    persist(`Muse found ${fresh.length} new idea${fresh.length === 1 ? '' : 's'} for ${member.name}`)
+  } catch (error) {
+    notify(error instanceof TypeError ? 'Could not reach Muse. Check your connection.' : error.message)
+  } finally {
+    museLoading.delete(id)
+    render()
+    if (state.selected === id) view.querySelector('[data-action="muse"]')?.focus({ preventScroll: true })
+  }
 }
 
 function memberView(member) {
@@ -167,7 +213,8 @@ function memberView(member) {
           <button class="button secondary" data-action="skip">${icon('x')} Skip</button>
           <button class="button primary" data-action="save">${icon('heart')} Save idea</button>
         </div>
-      </div>` : `<div class="empty no-ideas"><span class="empty-icon">${icon('gift')}</span><h3>You’re all caught up</h3><p>${member.skipped.length ? 'Revisit skipped ideas or update their profile for different matches.' : 'Update their interests or budget to look for more matches.'}</p>${member.skipped.length ? `<button class="button secondary" data-action="reset-skipped">${icon('refresh')} Revisit skipped ideas</button>` : ''}</div>`}
+      </div>` : `<div class="empty no-ideas"><span class="empty-icon">${icon('gift')}</span><h3>You’re all caught up</h3><p>${member.skipped.length ? 'Revisit skipped ideas, ask Muse, or update their profile for different matches.' : 'Ask Muse or update their interests or budget to look for more matches.'}</p>${member.skipped.length ? `<button class="button secondary" data-action="reset-skipped">${icon('refresh')} Revisit skipped ideas</button>` : ''}</div>`}
+      ${museButton(member)}
     </div>`
 }
 
@@ -246,6 +293,8 @@ form.addEventListener('submit', event => {
     saved: previous?.saved ?? [],
     skipped: previous?.skipped ?? [],
   }
+  const profileChanged = previous && (previous.description !== member.description || previous.past !== member.past || previous.relation !== member.relation)
+  member.muse = profileChanged ? [] : previous?.muse ?? []
   if (previous) state.members = state.members.map(person => person.id === editingId ? member : person)
   else state.members.push(member)
   state.selected = member.id
@@ -300,6 +349,7 @@ view.addEventListener('click', event => {
     return deleteDialog.showModal()
   }
   if (action === 'save' || action === 'skip') return vote(action)
+  if (action === 'muse') return askMuse(member)
   if (action === 'previous' || action === 'next') {
     ideaIndex += action === 'next' ? 1 : -1
     render()

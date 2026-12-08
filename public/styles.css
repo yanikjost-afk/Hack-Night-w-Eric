@@ -119,6 +119,11 @@ main { margin-left: 236px; outline: none; }
 .idea-controls { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
 .browse-controls, .vote-actions { display: flex; align-items: center; gap: 7px; }
 .browse-controls span { min-width: 42px; font-size: 12px; color: var(--muted); text-align: center; }
+.muse-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; margin-top: 14px; padding-top: 13px; border-top: 1px dashed var(--line); }
+.muse-bar small { color: var(--muted); font-size: 12px; }
+.muse-button { color: #6c4c2f; border-color: #e7ddc9; white-space: normal; text-align: left; }
+.muse-button svg { color: #966734; }
+.muse-button:disabled { opacity: .7; cursor: progress; }
 
 .page-heading { margin: 10px 0 23px; }
 .page-heading h1 { font-size: clamp(38px, 5vw, 56px); letter-spacing: -.055em; margin-bottom: 8px; }
