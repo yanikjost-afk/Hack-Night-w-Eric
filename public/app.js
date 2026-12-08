@@ -300,7 +300,7 @@ function memberView(member) {
       </div>
       ${idea ? `
       <div class="idea-card" id="idea-card" aria-label="Current gift idea">
-        <div class="idea-top"><span class="idea-category">${escape(idea.category)} <span>·</span> ${styles[idea.style]}</span>${priceTag(idea)}</div>
+        <div class="idea-top"><span class="idea-category">${escape(idea.category)} <span class="dot">·</span> ${styles[idea.style]}</span>${priceTag(idea)}</div>
         <h3>${escape(idea.title)}</h3>
         <p>${escape(idea.description)}</p>
         ${idea.reason ? `<div class="reason"><p>${escape(idea.reason)}</p></div>` : ''}
@@ -346,19 +346,58 @@ function shortlistView() {
       <div class="panel empty"><span class="empty-icon">${icon('heart')}</span><h3>No saved ideas yet</h3><p>Save any idea you like to keep it handy while you shop.</p><a href="#family" class="button primary">Browse gift ideas</a></div>`}`
 }
 
-function preferencesView() {
+const styleNotes = {
+  practical: 'Things they’ll use every week',
+  experience: 'Time together, not things',
+  personal: 'Built around a shared memory',
+  handmade: 'Made or put together by you',
+  treat: 'Small indulgences they wouldn’t buy themselves',
+}
+let previewMemberId = null
+
+function readPreferences(form) {
+  const fields = new FormData(form)
+  return { styles: fields.getAll('style'), currency: fields.get('currency'), note: fields.get('note').trim() }
+}
+
+function previewMarkup(preferences) {
+  const member = state.members.find(person => person.id === previewMemberId) ?? currentMember()
+  if (!member) return `<div class="empty"><span class="empty-icon">${icon('gift')}</span><h3>Nothing to preview yet</h3><p>Add a family member to see how your choices sort their ideas</p></div>`
+  const excluded = new Set([...member.saved.map(idea => idea.id), ...member.skipped])
+  const [top, ...rest] = recommend(member, preferences).filter(idea => !excluded.has(idea.id))
+  const styleLabel = (idea) => `<span class="${preferences.styles.includes(idea.style) ? 'match' : ''}">${styles[idea.style]}</span>`
   return `
-    <section class="page-heading"><h1>Gift preferences</h1><p>Shape the ideas around what you like to give.</p></section>
-    <form id="preferences-form" class="panel preferences-form">
-      <fieldset><legend>What kinds of gifts do you like giving?</legend>
-        <div class="style-options">${Object.entries(styles).map(([key, label]) => `
-          <label class="choice"><input type="checkbox" name="style" value="${key}" ${state.preferences.styles.includes(key) ? 'checked' : ''}><span>${label}</span></label>`).join('')}</div>
-      </fieldset>
-      <label>Anything else about your gifting style? <textarea name="note" rows="3" maxlength="240" placeholder="e.g. I like local shops and handmade gifts">${escape(state.preferences.note)}</textarea></label>
-      <label>Budget currency <select name="currency" aria-describedby="currency-help">${['CHF', 'EUR', 'GBP', 'USD', 'CAD', 'AUD'].map(currency => `<option ${state.preferences.currency === currency ? 'selected' : ''}>${currency}</option>`).join('')}</select></label>
-      <p class="field-hint" id="currency-help">Changing the currency keeps the same budget numbers.</p>
-      <button class="button primary" type="submit">${icon('check')} Save preferences</button>
-    </form>`
+    <div class="preview-heading">
+      <div><h2>Preview</h2><p>What ${escape(member.name)} sees first with these choices</p></div>
+      ${state.members.length > 1 ? `<select id="preview-member" aria-label="Preview for">${state.members.map(person => `<option value="${person.id}" ${person.id === member.id ? 'selected' : ''}>${escape(person.name)}</option>`).join('')}</select>` : ''}
+    </div>
+    ${top ? `
+    <div class="idea-card preview-card">
+      <div class="idea-top"><span class="idea-category">${escape(top.category)} <span class="dot">·</span> ${styleLabel(top)}</span>${priceTag(top)}</div>
+      <h3>${escape(top.title)}</h3>
+      <p>${escape(top.description)}</p>
+    </div>
+    ${rest.length ? `<p class="preview-subhead">Next up</p><ol class="preview-list">${rest.slice(0, 3).map(idea => `<li><span><strong>${escape(idea.title)}</strong><small>${styleLabel(idea)}</small></span>${priceTag(idea)}</li>`).join('')}</ol>` : ''}` : `<p class="preview-empty">No ideas fit ${escape(member.name)}’s budget yet</p>`}`
+}
+
+function preferencesView() {
+  const { preferences } = state
+  return `
+    <section class="page-heading"><h1>Gift preferences</h1><p>Tell Giftkeeper how you like to give, and every list re-sorts around it</p></section>
+    <div class="preferences-layout">
+      <form id="preferences-form" class="panel preferences-form">
+        <fieldset><legend>How you like to give</legend><p class="field-hint">Pick any that fit. Matching ideas move to the top</p>
+          <div class="style-options">${Object.entries(styles).map(([key, label]) => `
+            <label class="style-choice"><input type="checkbox" name="style" value="${key}" ${preferences.styles.includes(key) ? 'checked' : ''}><span class="style-check">${icon('check')}</span><span><strong>${label}</strong><small>${styleNotes[key]}</small></span></label>`).join('')}</div>
+        </fieldset>
+        <label class="note-field"><span>Anything else about how you give <span class="optional">Optional</span></span><textarea name="note" rows="3" maxlength="240" placeholder="e.g. I like local shops and handmade gifts">${escape(preferences.note)}</textarea></label>
+        <div class="form-footer">
+          <div class="currency-field"><label for="currency">Currency</label><select id="currency" name="currency" aria-describedby="currency-help">${['CHF', 'EUR', 'GBP', 'USD', 'CAD', 'AUD'].map(currency => `<option ${preferences.currency === currency ? 'selected' : ''}>${currency}</option>`).join('')}</select><p class="field-hint" id="currency-help">Budgets keep their numbers when you switch</p></div>
+          <button class="button primary" type="submit">${icon('check')} Save preferences</button>
+        </div>
+      </form>
+      <aside class="panel preview-panel" id="preference-preview" aria-live="polite" aria-label="Preview of sorted ideas">${previewMarkup(preferences)}</aside>
+    </div>`
 }
 
 function render() {
@@ -504,11 +543,25 @@ view.addEventListener('click', event => {
   }
 })
 
+function updatePreferencePreview() {
+  const form = view.querySelector('#preferences-form')
+  const preview = view.querySelector('#preference-preview')
+  if (form && preview) preview.innerHTML = previewMarkup(readPreferences(form))
+}
+view.addEventListener('input', event => {
+  if (event.target.closest('#preferences-form')) updatePreferencePreview()
+})
+view.addEventListener('change', event => {
+  if (event.target.id !== 'preview-member') return
+  previewMemberId = event.target.value
+  updatePreferencePreview()
+  view.querySelector('#preview-member')?.focus({ preventScroll: true })
+})
+
 view.addEventListener('submit', event => {
   if (event.target.id !== 'preferences-form') return
   event.preventDefault()
-  const fields = new FormData(event.target)
-  state.preferences = { styles: fields.getAll('style'), currency: fields.get('currency'), note: fields.get('note').trim() }
+  state.preferences = readPreferences(event.target)
   ideaIndex = 0
   persist('Gift preferences saved')
   render()
